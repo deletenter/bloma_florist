@@ -6,7 +6,8 @@ import '../inventory/inventory_screen.dart';
 import '../products/product_list_screen.dart';
 import '../orders/order_list_screen.dart';
 import '../portfolio/portfolio_screen.dart';
-import '../chats/chat_detail_screen.dart';
+import '../chats/chat_list_screen.dart';
+import '../profile/profile_screen.dart';
 
 class MerchantDashboard extends StatefulWidget {
   const MerchantDashboard({super.key});
@@ -81,7 +82,7 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
       case 2:
         return const ChatListScreen();
       case 3:
-        return const Center(child: Text("User Profile (Coming Soon)"));
+        return const ProfileScreen();
       default:
         return _buildDashboardContent();
     }

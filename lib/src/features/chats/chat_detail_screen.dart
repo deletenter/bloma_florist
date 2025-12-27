@@ -3,6 +3,7 @@ import '/src/data/message_model.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final String customerName;
+  // We pass the name here so we know WHICH chat to load
   const ChatDetailScreen({super.key, required this.customerName});
 
   @override
@@ -11,26 +12,72 @@ class ChatDetailScreen extends StatefulWidget {
 
 class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final TextEditingController _controller = TextEditingController();
+  List<Message> _messages = []; // Empty at first
 
-  // MOCK DATA: Simulating a conversation
-  final List<Message> _messages = [
-    Message(text: "Hi, I love your bouquets!", isMe: false, originalLanguage: 'en'),
-    Message(text: "Thank you! Which one did you like?", isMe: true),
-    Message(text: "The Sunflower one. Can you deliver by 5 PM?", isMe: false, originalLanguage: 'en'),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadMockMessages();
+  }
 
-  // MOCK AI SERVICE: This simulates what the API would do
-  void _translateMessage(int index) {
+  // LOGIC: Load different conversations based on the Customer Name
+  void _loadMockMessages() {
+    if (widget.customerName == "Bob") {
+      // Bob speaks Malay (Matches your 'BM' tag)
+      _messages = [
+        Message(text: "Helo, adakah kedai anda buka hari ini?", isMe: false), // "Hello, is your shop open?"
+        Message(text: "Ya, kami buka sehingga pukul 6 petang.", isMe: true),
+        Message(text: "Bila order saya akan sampai?", isMe: false), // "When will my order arrive?"
+      ];
+    } else if (widget.customerName == "David") {
+      // David speaks Chinese (Matches your 'CN' tag)
+      _messages = [
+        Message(text: "Ni hao, wo xiang wen...", isMe: false), // "Hello, I want to ask..."
+        Message(text: "Hi David, how can I help?", isMe: true),
+        Message(text: "Zhe ge hua duo shao qian?", isMe: false), // "How much is this flower?"
+      ];
+    } else {
+      // Default (Alice, Catherine) speak English
+      _messages = [
+        Message(text: "Hi, I love your bouquets!", isMe: false),
+        Message(text: "Thank you! Which one did you like?", isMe: true),
+        Message(text: "The Sunflower one. Can you deliver by 5 PM?", isMe: false),
+      ];
+    }
+  }
+
+// SAFE MOCK AI (Use this if Google API fails)
+  void _translateMessage(int index) async {
+    final msg = _messages[index];
+
+    // Toggle OFF
+    if (msg.isTranslated) {
+      setState(() => msg.isTranslated = false);
+      return;
+    }
+
+    // Toggle ON with Smart Logic
     setState(() {
-      final msg = _messages[index];
+      // Simulate "Loading" time
+      msg.isTranslated = true;
 
-      if (msg.isTranslated) {
-        // Toggle back to original
-        msg.isTranslated = false;
-      } else {
-        // Toggle to "Translated" (Simulating AI response)
-        msg.translatedText = "Hai, saya suka gubahan bunga awak! Boleh hantar sebelum pukul 5?"; // Hardcoded for demo
-        msg.isTranslated = true;
+      // Malay (Bob)
+      if (msg.text.contains("buka hari ini")) {
+        msg.translatedText = "Hello, is your shop open today?";
+      } else if (msg.text.contains("pukul 6")) {
+        msg.translatedText = "Yes, we are open until 6 PM.";
+      } else if (msg.text.contains("sampai")) {
+        msg.translatedText = "When will my order arrive?";
+      }
+      // Chinese (David)
+      else if (msg.text.contains("Ni hao")) {
+        msg.translatedText = "Hello, I would like to ask...";
+      } else if (msg.text.contains("duo shao qian")) {
+        msg.translatedText = "How much is this flower?";
+      }
+      // Fallback
+      else {
+        msg.translatedText = "Translation unavailable.";
       }
     });
   }
@@ -49,13 +96,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: Text(widget.customerName, style: const TextStyle(color: Colors.black)),
-        backgroundColor: Colors.pink[50], // Matching your theme
+        backgroundColor: Colors.pink[50],
         iconTheme: const IconThemeData(color: Color(0xFF4A344D)),
         elevation: 1,
       ),
       body: Column(
         children: [
-          // CHAT LIST
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.all(20),
@@ -66,8 +112,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               },
             ),
           ),
-
-          // INPUT AREA
           _buildInputArea(),
         ],
       ),
@@ -75,8 +119,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   Widget _buildMessageBubble(Message msg, int index) {
-    // If translated, show translated text. Otherwise show original.
-    final displayText = msg.isTranslated ? (msg.translatedText ?? msg.text) : msg.text;
+    // Show Translated Text OR Original Text
+    final displayText = msg.isTranslated ? (msg.translatedText ?? "") : msg.text;
 
     return Align(
       alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
@@ -96,32 +140,42 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               style: TextStyle(
                 color: msg.isMe ? Colors.white : Colors.black87,
                 fontSize: 15,
+                // Add italics if it is a translation
+                fontStyle: msg.isTranslated ? FontStyle.italic : FontStyle.normal,
               ),
             ),
 
-            // THE AI TRANSLATION BUTTON (Only for received messages)
+            // TRANSLATE BUTTON (Only for received messages)
             if (!msg.isMe) ...[
-              const SizedBox(height: 5),
+              const SizedBox(height: 8),
               GestureDetector(
                 onTap: () => _translateMessage(index),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.g_translate,
-                      size: 14,
-                      color: msg.isTranslated ? Colors.pink : Colors.grey
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      msg.isTranslated ? "Show Original" : "Translate with AI",
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: msg.isTranslated ? Colors.pink : Colors.grey,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                          Icons.g_translate,
+                          size: 14,
+                          color: msg.isTranslated ? Colors.pink : Colors.grey[700]
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Text(
+                        // Dynamic Label based on state
+                        msg.isTranslated ? "Show Original" : "Translate to English (AI)",
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: msg.isTranslated ? Colors.pink : Colors.grey[700],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               )
             ]
