@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:bloma_florist/src/features/image_helper.dart';
+import 'dart:io';
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({super.key});
@@ -9,20 +13,25 @@ class PortfolioScreen extends StatefulWidget {
 
 class _PortfolioScreenState extends State<PortfolioScreen> {
   // Mock Data: List of "Image URLs" (using colors/icons to simulate images for the skeleton)
-  final List<String> _portfolioImages = [
-    "assets/bouquet1.jpg", // Placeholder strings
-    "assets/bouquet2.jpg",
-    "assets/bouquet3.jpg",
-  ];
+  final List<XFile> _portfolioImages = [];
+  final ImageHelper _imageHelper = ImageHelper();
 
-  // SIMULATE UPLOAD: Adds a dummy image to the list
-  void _uploadImage() {
-    setState(() {
-      _portfolioImages.add("assets/new_upload.jpg");
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Image added to portfolio!")),
-    );
+  Future<void> _uploadImage() async {
+    final String? path = await _imageHelper.pickImageFromGallery();
+
+    // 1. Check if the user is still on this screen
+    if (!mounted) return;
+
+    // 2. Now it is safe to use 'context'
+    if (path != null) {
+      setState(() {
+        _portfolioImages.add(XFile(path));
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Image added to portfolio!")),
+      );
+    }
   }
 
   @override
@@ -107,9 +116,9 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "My Showcase",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          Text(
+            "My Showcase (Images: ${_portfolioImages.length})", // <--- Add this counter
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
           // GridView.builder is perfect for galleries
@@ -124,14 +133,25 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
             ),
             itemCount: _portfolioImages.length,
             itemBuilder: (context, index) {
+              final XFile image = _portfolioImages[index];
+
               return Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
-                  color: Colors.purple[50], // Placeholder color
-                  image: const DecorationImage(
-                    // In a real app, use NetworkImage(_portfolioImages[index])
-                    image: NetworkImage("https://via.placeholder.com/150"),
+                  color: Colors.grey[200],
+                ),
+                child: ClipRRect( // Use ClipRRect to ensure corners are rounded
+                  borderRadius: BorderRadius.circular(10),
+                  child: kIsWeb
+                      ? Image.network(
+                    image.path, // On Web, the path is a 'blob:' URL
                     fit: BoxFit.cover,
+                    errorBuilder: (c, e, s) => const Icon(Icons.error, color: Colors.red),
+                  )
+                      : Image.file(
+                    File(image.path), // On Mobile, we convert to File
+                    fit: BoxFit.cover,
+                    errorBuilder: (c, e, s) => const Icon(Icons.error, color: Colors.red),
                   ),
                 ),
               );

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '/src/data/message_model.dart';
+import 'package:bloma_florist/src/data/message_model.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final String customerName;

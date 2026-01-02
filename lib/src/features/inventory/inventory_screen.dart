@@ -62,7 +62,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       style: TextStyle(color: item.isAvailable ? Colors.green : Colors.red, fontSize: 12),
                     ),
                     value: item.isAvailable,
-                    activeColor: const Color(0xFF4A344D),
+                    activeThumbColor: const Color(0xFF4A344D),
                     onChanged: (bool value) {
                       setState(() {
                         item.isAvailable = value;

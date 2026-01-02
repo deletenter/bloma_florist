@@ -3,7 +3,7 @@ class Product {
   final String name;
   final String category;
   final double price;
-  final String imageUrl;
+  final String? imagePath;
   bool isAvailable;
 
   Product({
@@ -11,7 +11,7 @@ class Product {
     required this.name,
     required this.category,
     required this.price,
-    this.imageUrl = '',
+    this.imagePath,
     this.isAvailable = true,
   });
 
@@ -24,7 +24,7 @@ class Product {
       name: data['name'] ?? 'No Name',
       category: data['category'] ?? 'Uncategorized',
       price: (data['price'] ?? 0.0).toDouble(),
-      imageUrl: data['imageUrl'] ?? '',
+      imagePath: data['imageUrl'] ?? '',
     );
   }
 
@@ -34,7 +34,7 @@ class Product {
       'name': name,
       'category': category,
       'price': price,
-      'imageUrl': imageUrl,
+      'imageUrl': imagePath,
     };
   }
 }

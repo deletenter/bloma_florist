@@ -1,4 +1,3 @@
-import 'package:bloma_florist/src/features/chats/chat_detail_screen.dart';
 import 'package:flutter/material.dart';
 // Adjust imports to match your project structure
 import '../earnings/earnings_screen.dart';

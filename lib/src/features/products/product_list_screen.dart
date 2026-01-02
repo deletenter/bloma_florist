@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'add_product_screen.dart';
-import '/src/data/product_model.dart'; // Standardized relative path
+import 'package:flutter/foundation.dart'; // Required for 'kIsWeb'
+import 'package:bloma_florist/src/data/product_model.dart'; // Standardized relative path
 
 class ProductListScreen extends StatefulWidget {
   const ProductListScreen({super.key});
@@ -81,13 +83,23 @@ class _ProductListScreenState extends State<ProductListScreen> {
   }
 
   // --- CRUD: UPDATE ---
-  void _editProduct(Product product) {
-    Navigator.push(
+  void _editProduct(Product product) async {
+    final updatedProduct = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => AddProductScreen(existingProduct: product),
       ),
-    ).then((_) => setState(() {}));
+    );
+
+    // If we got back a product, update the list
+    if (updatedProduct != null && updatedProduct is Product) {
+      setState(() {
+        final index = _allProducts.indexWhere((p) => p.id == updatedProduct.id);
+        if (index != -1) {
+          _allProducts[index] = updatedProduct; // Update existing
+        }
+      });
+    }
   }
 
   void _sortProducts(String criteria) {
@@ -214,11 +226,17 @@ class _ProductListScreenState extends State<ProductListScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: const Color(0xFF4A344D),
-        onPressed: () {
-          Navigator.push(
+        onPressed: () async {
+          final newProduct = await Navigator.push(
             context,
             MaterialPageRoute(builder: (context) => const AddProductScreen()),
           );
+
+          if (newProduct != null && newProduct is Product) {
+            setState(() {
+              _allProducts.add(newProduct); // Add new
+            });
+          }
         },
         child: const Icon(Icons.add, color: Colors.white),
       ),
@@ -255,7 +273,23 @@ class _ProductListScreenState extends State<ProductListScreen> {
                   color: Colors.grey[100],
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: const Center(child: Icon(Icons.image, size: 50, color: Colors.grey)),
+                // FIX IS HERE: Check 'product.imagePath', not '_selectedImagePath'
+                child: product.imagePath != null
+                    ? ClipRRect(
+                  borderRadius: BorderRadius.circular(15),
+                  child: kIsWeb
+                      ? Image.network(
+                    product.imagePath!, // On Web, the path is a blob URL
+                    fit: BoxFit.cover,
+                    errorBuilder: (c, e, s) => const Icon(Icons.broken_image, size: 50, color: Colors.grey),
+                  )
+                      : Image.file(
+                    File(product.imagePath!), // On Mobile, it's a File
+                    fit: BoxFit.cover,
+                    errorBuilder: (c, e, s) => const Icon(Icons.broken_image, size: 50, color: Colors.grey),
+                  ),
+                )
+                    : const Center(child: Icon(Icons.image, size: 50, color: Colors.grey)),
               ),
               Positioned(
                 top: 5,
