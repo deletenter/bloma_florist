@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'src/features/dashboard/merchant_dashboard.dart'; // Import the dashboard file
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:bloma_florist/customer/screens/init_screen.dart';
