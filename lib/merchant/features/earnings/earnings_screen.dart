@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:bloma_florist/src/data/order_model.dart'; // Ensure this path matches your project structure
+import 'package:bloma_florist/data/order_model.dart'; // Ensure this path matches your project structure
 
 class EarningsScreen extends StatelessWidget {
   // FIX 1: Removed 'const' from the constructor so it allows dynamic data

@@ -67,8 +67,8 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSearchBar(),
-          const SizedBox(height: 25),
+          //_buildSearchBar(),
+          //const SizedBox(height: 25),
           _buildBanner(),
           const SizedBox(height: 30),
           _buildCategoryRow(), // Contains your navigation logic
@@ -101,6 +101,7 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
 
   // --- WIDGET HELPER METHODS ---
 
+  //Search bar no need for now lol
   Widget _buildSearchBar() {
     return TextField(
       decoration: InputDecoration(

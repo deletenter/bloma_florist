@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:bloma_florist/src/data/order_model.dart';
+import 'package:bloma_florist/data/order_model.dart';
 
 class OrderListScreen extends StatefulWidget {
   const OrderListScreen({super.key});
