@@ -1,8 +1,9 @@
 import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:bloma_florist/api_keys.dart';
 
 class AIService {
   // Ideally, use an environment variable for the key in production
-  final String _apiKey = 'AIzaSyCFXmqsT3-nX8Vp_GUBRKjQggYiluQdPRo';
+  final String _apiKey = googleApiKey;
   late final GenerativeModel _model;
 
   AIService() {
