@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'add_product_screen.dart';
 import 'package:flutter/foundation.dart'; // Required for 'kIsWeb'
-import 'package:bloma_florist/src/data/product_model.dart'; // Standardized relative path
+import 'package:bloma_florist/src/data/product_model.dart';
+import 'package:bloma_florist/src/services/database_service.dart'; // Import your service
+
 
 class ProductListScreen extends StatefulWidget {
   const ProductListScreen({super.key});
@@ -12,25 +15,18 @@ class ProductListScreen extends StatefulWidget {
 }
 
 class _ProductListScreenState extends State<ProductListScreen> {
+  final DatabaseService _dbService = DatabaseService(); // Init Service
+
   // --- SEARCH & FILTER STATE ---
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = "";
   final List<String> _categories = ['All', 'Bouquet', 'Gift Box', 'Single Flower', 'Custom'];
   String _activeCategory = 'All';
 
-  // --- MOCK DATA ---
-  final List<Product> _allProducts = [
-    Product(id: '1', name: "Elegant White", price: 20.20, category: "Bouquet"),
-    Product(id: '2', name: "Pastel Charm", price: 15.50, category: "Gift Box"),
-    Product(id: '3', name: "Sunflower", price: 10.00, category: "Single Flower"),
-    Product(id: '4', name: "Sunny Delight", price: 42.00, category: "Bouquet"),
-    Product(id: '5', name: "Lovergirl", price: 50.50, category: "Custom"),
-    Product(id: '6', name: "Blush Harmony", price: 64.99, category: "Gift Box"),
-  ];
-
-  // --- COMBINED FILTER LOGIC (Category + Search) ---
-  List<Product> get _filteredProducts {
-    List<Product> list = _allProducts;
+  // --- FILTER LOGIC ---
+  // We now filter the list *after* receiving it from the stream
+  List<Product> _applyFilters(List<Product> allProducts) {
+    List<Product> list = allProducts;
 
     // 1. Filter by Category
     if (_activeCategory != 'All') {
@@ -43,11 +39,10 @@ class _ProductListScreenState extends State<ProductListScreen> {
           p.name.toLowerCase().contains(_searchQuery.toLowerCase())
       ).toList();
     }
-
     return list;
   }
 
-  // --- CRUD: DELETE WITH CONFIRMATION ---
+  // --- CRUD: DELETE ---
   void _confirmDelete(BuildContext context, Product product) {
     showDialog(
       context: context,
@@ -61,9 +56,15 @@ class _ProductListScreenState extends State<ProductListScreen> {
               child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
             ),
             TextButton(
-              onPressed: () {
+              onPressed: () async {
                 Navigator.pop(context);
-                _deleteProduct(product.id);
+                // Call Firebase Delete
+                await _dbService.deleteProduct(product.id);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Product deleted")),
+                  );
+                }
               },
               child: const Text("Delete", style: TextStyle(color: Colors.red)),
             ),
@@ -73,47 +74,14 @@ class _ProductListScreenState extends State<ProductListScreen> {
     );
   }
 
-  void _deleteProduct(String id) {
-    setState(() {
-      _allProducts.removeWhere((product) => product.id == id);
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Product deleted successfully")),
-    );
-  }
-
-  // --- CRUD: UPDATE ---
-  void _editProduct(Product product) async {
-    final updatedProduct = await Navigator.push(
+  // --- NAVIGATION ---
+  void _editProduct(Product product) {
+    Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => AddProductScreen(existingProduct: product),
       ),
     );
-
-    // If we got back a product, update the list
-    if (updatedProduct != null && updatedProduct is Product) {
-      setState(() {
-        final index = _allProducts.indexWhere((p) => p.id == updatedProduct.id);
-        if (index != -1) {
-          _allProducts[index] = updatedProduct; // Update existing
-        }
-      });
-    }
-  }
-
-  void _sortProducts(String criteria) {
-    setState(() {
-      if (criteria == 'price_low') {
-        _allProducts.sort((a, b) => a.price.compareTo(b.price));
-      } else if (criteria == 'price_high') {
-        _allProducts.sort((a, b) => b.price.compareTo(a.price));
-      } else if (criteria == 'name_az') {
-        _allProducts.sort((a, b) => a.name.compareTo(b.name));
-      } else if (criteria == 'name_za') {
-        _allProducts.sort((a, b) => b.name.compareTo(a.name));
-      }
-    });
   }
 
   @override
@@ -128,31 +96,15 @@ class _ProductListScreenState extends State<ProductListScreen> {
         title: const Text("Products", style: TextStyle(color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
-        actions: [
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.filter_list, color: Colors.grey),
-            onSelected: _sortProducts,
-            itemBuilder: (context) => [
-              const PopupMenuItem(value: 'name_az', child: Text('Name A-Z')),
-              const PopupMenuItem(value: 'name_za', child: Text('Name Z-A')),
-              const PopupMenuItem(value: 'price_low', child: Text('Price: Low to High')),
-              const PopupMenuItem(value: 'price_high', child: Text('Price: High to Low')),
-            ],
-          ),
-        ],
       ),
       body: Column(
         children: [
-          // --- NEW: SEARCH BAR ---
+          // --- SEARCH BAR ---
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
             child: TextField(
               controller: _searchController,
-              onChanged: (value) {
-                setState(() {
-                  _searchQuery = value;
-                });
-              },
+              onChanged: (value) => setState(() => _searchQuery = value),
               decoration: InputDecoration(
                 hintText: "Search product...",
                 prefixIcon: const Icon(Icons.search, color: Color(0xFF4A344D)),
@@ -167,7 +119,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
             ),
           ),
 
-          // Category Filter Buttons
+          // --- CATEGORY TABS ---
           SizedBox(
             height: 60,
             child: ListView.builder(
@@ -188,9 +140,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                     onSelected: (bool selected) {
-                      setState(() {
-                        _activeCategory = cat;
-                      });
+                      setState(() => _activeCategory = cat);
                     },
                   ),
                 );
@@ -198,52 +148,63 @@ class _ProductListScreenState extends State<ProductListScreen> {
             ),
           ),
 
-          // Grid of Products
+          // --- STREAM BUILDER (REAL TIME DATA) ---
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: _filteredProducts.isEmpty
-                  ? _buildEmptyState() // Handle no results
-                  : GridView.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 15,
-                  mainAxisSpacing: 15,
-                  childAspectRatio: 0.75,
-                ),
-                itemCount: _filteredProducts.length,
-                itemBuilder: (context, index) {
-                  final product = _filteredProducts[index];
-                  return GestureDetector(
-                    onTap: () => _editProduct(product),
-                    child: _buildProductCard(product),
-                  );
-                },
-              ),
+            child: StreamBuilder<List<Product>>(
+              stream: _dbService.getInventoryStream(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const Center(child: Text("Error loading products"));
+                }
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator(color: Color(0xFF4A344D)));
+                }
+
+                // Get data from Firebase
+                final allProducts = snapshot.data ?? [];
+                // Apply our local filters (Search + Category)
+                final filteredProducts = _applyFilters(allProducts);
+
+                if (filteredProducts.isEmpty) {
+                  return _buildEmptyState();
+                }
+
+                return GridView.builder(
+                  padding: const EdgeInsets.all(16),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 15,
+                    mainAxisSpacing: 15,
+                    childAspectRatio: 0.75,
+                  ),
+                  itemCount: filteredProducts.length,
+                  itemBuilder: (context, index) {
+                    final product = filteredProducts[index];
+                    return GestureDetector(
+                      onTap: () => _editProduct(product),
+                      child: _buildProductCard(product),
+                    );
+                  },
+                );
+              },
             ),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: const Color(0xFF4A344D),
-        onPressed: () async {
-          final newProduct = await Navigator.push(
+        onPressed: () {
+          Navigator.push(
             context,
             MaterialPageRoute(builder: (context) => const AddProductScreen()),
           );
-
-          if (newProduct != null && newProduct is Product) {
-            setState(() {
-              _allProducts.add(newProduct); // Add new
-            });
-          }
         },
         child: const Icon(Icons.add, color: Colors.white),
       ),
     );
   }
 
-  // --- EMPTY STATE UI ---
+  // --- WIDGETS ---
   Widget _buildEmptyState() {
     return Center(
       child: Column(
@@ -251,13 +212,39 @@ class _ProductListScreenState extends State<ProductListScreen> {
         children: [
           Icon(Icons.search_off, size: 80, color: Colors.grey[300]),
           const SizedBox(height: 16),
-          const Text(
-            "No products found",
-            style: TextStyle(fontSize: 18, color: Colors.grey, fontWeight: FontWeight.bold),
-          ),
+          const Text("No products found", style: TextStyle(fontSize: 18, color: Colors.grey)),
         ],
       ),
     );
+  }
+
+  // Helper to decide how to show the image
+  Widget _buildImage(String path) {
+    if (path.startsWith('data:')) {
+      // 1. It is a Base64 String (New way)
+      try {
+        String cleanBase64 = path.split(',').last;
+        return Image.memory(
+          base64Decode(cleanBase64),
+          fit: BoxFit.cover,
+          errorBuilder: (_,__,___) => const Icon(Icons.broken_image, color: Colors.grey),
+        );
+      } catch (e) {
+        return const Icon(Icons.broken_image, color: Colors.grey);
+      }
+    } else if (path.startsWith('http')) {
+      // 2. It is a Network URL (Old way / Backup)
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (_,__,___) => const Icon(Icons.broken_image, color: Colors.grey),
+      );
+    } else {
+      // 3. It is a Local File (Testing on Simulator)
+      return kIsWeb
+          ? Image.network(path, fit: BoxFit.cover) // Web fallback
+          : Image.file(File(path), fit: BoxFit.cover);
+    }
   }
 
   Widget _buildProductCard(Product product) {
@@ -273,21 +260,16 @@ class _ProductListScreenState extends State<ProductListScreen> {
                   color: Colors.grey[100],
                   borderRadius: BorderRadius.circular(15),
                 ),
-                // FIX IS HERE: Check 'product.imagePath', not '_selectedImagePath'
-                child: product.imagePath != null
+                child: product.imagePath != null && product.imagePath!.isNotEmpty
                     ? ClipRRect(
                   borderRadius: BorderRadius.circular(15),
+                  // NOTE: If you haven't set up Firebase Storage yet,
+                  // images from other devices won't load.
                   child: kIsWeb
-                      ? Image.network(
-                    product.imagePath!, // On Web, the path is a blob URL
-                    fit: BoxFit.cover,
-                    errorBuilder: (c, e, s) => const Icon(Icons.broken_image, size: 50, color: Colors.grey),
-                  )
-                      : Image.file(
-                    File(product.imagePath!), // On Mobile, it's a File
-                    fit: BoxFit.cover,
-                    errorBuilder: (c, e, s) => const Icon(Icons.broken_image, size: 50, color: Colors.grey),
-                  ),
+                      ? Image.network(product.imagePath!, fit: BoxFit.cover,
+                      errorBuilder: (_,__,___) => const Icon(Icons.broken_image))
+                      : Image.file(File(product.imagePath!), fit: BoxFit.cover,
+                      errorBuilder: (_,__,___) => const Icon(Icons.broken_image)),
                 )
                     : const Center(child: Icon(Icons.image, size: 50, color: Colors.grey)),
               ),
@@ -298,10 +280,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                   onTap: () => _confirmDelete(context, product),
                   child: Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: Colors.white70,
-                      shape: BoxShape.circle,
-                    ),
+                    decoration: const BoxDecoration(color: Colors.white70, shape: BoxShape.circle),
                     child: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
                   ),
                 ),
@@ -310,27 +289,11 @@ class _ProductListScreenState extends State<ProductListScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-            product.category.toUpperCase(),
-            style: TextStyle(color: Colors.grey[600], fontSize: 10, fontWeight: FontWeight.bold)
-        ),
-        Text(
-          product.name,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        Text(
-            "RM${product.price.toStringAsFixed(2)}",
-            style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)
-        ),
+        Text(product.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text("RM${product.price.toStringAsFixed(2)}",
+            style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
       ],
     );
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
   }
 }

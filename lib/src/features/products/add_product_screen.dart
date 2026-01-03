@@ -1,8 +1,10 @@
-import 'dart:io'; // Needed for File
+import 'dart:convert'; // Required for Base64
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart'; // For kIsWeb
 import 'package:bloma_florist/src/features/image_helper.dart';
 import 'package:bloma_florist/src/data/product_model.dart';
+import 'package:bloma_florist/src/services/database_service.dart';
 
 class AddProductScreen extends StatefulWidget {
   final Product? existingProduct;
@@ -13,13 +15,15 @@ class AddProductScreen extends StatefulWidget {
 }
 
 class _AddProductScreenState extends State<AddProductScreen> {
+  final DatabaseService _dbService = DatabaseService();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _priceController = TextEditingController();
-  final ImageHelper _imageHelper = ImageHelper(); // Initialize Helper
+  final ImageHelper _imageHelper = ImageHelper();
 
   final List<String> _categories = ['Bouquet', 'Gift Box', 'Single Flower', 'Custom'];
   String? _selectedCategory;
-  String? _selectedImagePath; // Store the path here
+  String? _selectedImagePath;
+  bool _isLoading = false;
 
   @override
   void initState() {
@@ -28,22 +32,31 @@ class _AddProductScreenState extends State<AddProductScreen> {
       _nameController.text = widget.existingProduct!.name;
       _priceController.text = widget.existingProduct!.price.toString();
       _selectedCategory = widget.existingProduct!.category;
-      _selectedImagePath = widget.existingProduct!.imagePath; // Load existing image
+      _selectedImagePath = widget.existingProduct!.imagePath;
     }
   }
 
-  // 1. Function to Pick Image
   Future<void> _pickImage() async {
     final String? path = await _imageHelper.pickImageFromGallery();
     if (path != null) {
-      setState(() {
-        _selectedImagePath = path;
-      });
+      setState(() => _selectedImagePath = path);
     }
   }
 
-  // 2. The CRUD Function
-  void _handlePublish() {
+  // --- HELPER: Convert Image to Text (Base64) ---
+  Future<String?> _convertImageToBase64(String path) async {
+    try {
+      final bytes = await File(path).readAsBytes();
+      String base64String = base64Encode(bytes);
+      // Header is required for the image to display correctly later
+      return 'data:image/jpeg;base64,$base64String';
+    } catch (e) {
+      print("Error converting image: $e");
+      return null;
+    }
+  }
+
+  Future<void> _handlePublish() async {
     if (_nameController.text.isEmpty || _priceController.text.isEmpty || _selectedCategory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Please fill in all fields")),
@@ -51,16 +64,62 @@ class _AddProductScreenState extends State<AddProductScreen> {
       return;
     }
 
-    final newProduct = Product(
-      id: widget.existingProduct?.id ?? DateTime.now().toString(), // Keep ID if editing
-      name: _nameController.text,
-      price: double.parse(_priceController.text),
-      category: _selectedCategory!,
-      imagePath: _selectedImagePath, // Save the image path
-    );
+    setState(() => _isLoading = true);
 
-    // 3. Return the Data to the Previous Screen
-    Navigator.pop(context, newProduct);
+    try {
+      // 1. Determine Image String
+      String? finalImageString = widget.existingProduct?.imagePath;
+
+      // If user picked a NEW image (local file), convert it to Base64
+      if (_selectedImagePath != null && !_selectedImagePath!.startsWith('data:')) {
+        finalImageString = await _convertImageToBase64(_selectedImagePath!);
+      }
+
+      final newProduct = Product(
+        id: widget.existingProduct?.id ?? '',
+        name: _nameController.text,
+        price: double.tryParse(_priceController.text) ?? 0.0,
+        category: _selectedCategory!,
+        imagePath: finalImageString, // Save the huge text string
+      );
+
+      // 2. Save to Database
+      if (widget.existingProduct == null) {
+        await _dbService.addProduct(newProduct);
+      } else {
+        await _dbService.updateProduct(newProduct);
+      }
+
+      if (mounted) Navigator.pop(context);
+
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // --- SAFE IMAGE DISPLAY ---
+  Widget _buildDisplayImage() {
+    if (_selectedImagePath == null) {
+      return const Icon(Icons.add_a_photo, size: 40, color: Colors.grey);
+    }
+    if (_selectedImagePath!.startsWith('data:')) {
+      // It is Base64 (Existing Product)
+      return Image.memory(
+        base64Decode(_selectedImagePath!.split(',').last),
+        fit: BoxFit.cover,
+        errorBuilder: (_,__,___) => const Icon(Icons.broken_image),
+      );
+    }
+    // It is Local File (New Selection)
+    if (kIsWeb) {
+      return Image.network(_selectedImagePath!, fit: BoxFit.cover);
+    } else {
+      return Image.file(File(_selectedImagePath!), fit: BoxFit.cover);
+    }
   }
 
   @override
@@ -78,9 +137,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
         padding: const EdgeInsets.all(20.0),
         child: Column(
           children: [
-            // IMAGE PICKER UI
             GestureDetector(
-              onTap: _pickImage, // Click to pick
+              onTap: _pickImage,
               child: Container(
                 height: 150,
                 width: double.infinity,
@@ -89,38 +147,20 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   borderRadius: BorderRadius.circular(15),
                   border: Border.all(color: Colors.grey.shade300),
                 ),
-                child: _selectedImagePath == null
-                    ? const Icon(Icons.add_a_photo, size: 40, color: Colors.grey)
-                    : ClipRRect(
+                child: ClipRRect(
                   borderRadius: BorderRadius.circular(15),
-                  // Determine if it's a File (Phone) or Network (if you had backend)
-                  // For now, we assume local file path
-                  child: kIsWeb
-                      ? Image.network(
-                    _selectedImagePath!, // On Web, the path is a blob URL
-                    fit: BoxFit.cover,
-                    errorBuilder: (c, e, s) => const Icon(Icons.broken_image, size: 40),
-                  )
-                      : Image.file(
-                    File(_selectedImagePath!), // On Mobile, it's a real file
-                    fit: BoxFit.cover,
-                    errorBuilder: (c, e, s) => const Icon(Icons.broken_image, size: 40),
-                  ),
+                  child: _buildDisplayImage(),
                 ),
               ),
             ),
             const SizedBox(height: 10),
             const Text("Tap to add photo", style: TextStyle(color: Colors.grey, fontSize: 12)),
-
             const SizedBox(height: 20),
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(labelText: "Product Name"),
-            ),
+            TextField(controller: _nameController, decoration: const InputDecoration(labelText: "Product Name")),
             const SizedBox(height: 15),
             DropdownButtonFormField<String>(
               decoration: const InputDecoration(labelText: "Select Category", border: OutlineInputBorder()),
-              initialValue: _selectedCategory,
+              value: _selectedCategory,
               items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
               onChanged: (val) => setState(() => _selectedCategory = val),
             ),
@@ -128,19 +168,21 @@ class _AddProductScreenState extends State<AddProductScreen> {
             TextField(
               controller: _priceController,
               decoration: const InputDecoration(labelText: "Price (RM)"),
-              keyboardType: TextInputType.number,
+              keyboardType: TextInputType.numberWithOptions(decimal: true),
             ),
             const SizedBox(height: 30),
             SizedBox(
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: _handlePublish,
+                onPressed: _isLoading ? null : _handlePublish,
                 style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF4A344D),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))
                 ),
-                child: Text(isEditing ? "Update Changes" : "Publish Product",
+                child: _isLoading
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : Text(isEditing ? "Update Changes" : "Publish Product",
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             ),

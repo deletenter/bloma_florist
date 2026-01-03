@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '/src/data/product_model.dart';
+import 'package:bloma_florist/src/data/product_model.dart';
 
 class InventoryScreen extends StatefulWidget {
   const InventoryScreen({super.key});

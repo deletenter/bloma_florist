@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'chat_detail_screen.dart'; // Make sure this file exists!
+import 'chat_detail_screen.dart';
 
 class ChatListScreen extends StatelessWidget {
   const ChatListScreen({super.key});
@@ -10,12 +10,12 @@ class ChatListScreen extends StatelessWidget {
     final List<Map<String, String>> chats = [
       {
         "name": "Alice",
-        "message": "Hi, I love your bouquets!",
+        "message": "Hola, ¡me encantan tus ramos! ¿Podrías ver más fotos de referencia de ramos para hombre?",
         "time": "10:30 AM",
       },
       {
         "name": "Bob",
-        "message": "Bila order saya akan sampai?", // Malay text
+        "message": "Bila order saya akan sampai? Saya nak request tukar warna lain boleh?", // Malay text
         "time": "Yesterday",
       },
       {

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "334354254086",
+    "project_id": "bloma-74d99",
+    "storage_bucket": "bloma-74d99.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:334354254086:android:28bad18e3403bd3d7a3687",
+        "android_client_info": {
+          "package_name": "com.example.bloma_florist"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCGlbNG3DfVnozgarJWn7quRegdqsBZEr8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:bloma_florist/src/data/message_model.dart';
+import 'package:bloma_florist/src/services/ai_service.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final String customerName;
-  // We pass the name here so we know WHICH chat to load
   const ChatDetailScreen({super.key, required this.customerName});
 
   @override
@@ -12,7 +12,7 @@ class ChatDetailScreen extends StatefulWidget {
 
 class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final TextEditingController _controller = TextEditingController();
-  List<Message> _messages = []; // Empty at first
+  List<Message> _messages = [];
 
   @override
   void initState() {
@@ -20,68 +20,31 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _loadMockMessages();
   }
 
-  // LOGIC: Load different conversations based on the Customer Name
+  // 1. Mock Data Loading
   void _loadMockMessages() {
     if (widget.customerName == "Bob") {
-      // Bob speaks Malay (Matches your 'BM' tag)
       _messages = [
-        Message(text: "Helo, adakah kedai anda buka hari ini?", isMe: false), // "Hello, is your shop open?"
+        Message(text: "Helo, adakah kedai anda buka hari ini?", isMe: false),
         Message(text: "Ya, kami buka sehingga pukul 6 petang.", isMe: true),
-        Message(text: "Bila order saya akan sampai?", isMe: false), // "When will my order arrive?"
+        Message(text: "Bila order saya akan sampai?", isMe: false),
       ];
     } else if (widget.customerName == "David") {
-      // David speaks Chinese (Matches your 'CN' tag)
       _messages = [
-        Message(text: "Ni hao, wo xiang wen...", isMe: false), // "Hello, I want to ask..."
+        Message(text: "Ni hao, wo xiang wen...", isMe: false),
         Message(text: "Hi David, how can I help?", isMe: true),
-        Message(text: "Zhe ge hua duo shao qian?", isMe: false), // "How much is this flower?"
+        Message(text: "Zhe ge hua duo shao qian?", isMe: false),
       ];
     } else {
-      // Default (Alice, Catherine) speak English
       _messages = [
-        Message(text: "Hi, I love your bouquets!", isMe: false),
-        Message(text: "Thank you! Which one did you like?", isMe: true),
-        Message(text: "The Sunflower one. Can you deliver by 5 PM?", isMe: false),
+        Message(text: "Hola, ¡me encantan tus ramos! ¿Podrías ver más fotos de referencia de ramos para hombre?", isMe: false),
+        Message(text: "Thank you! What flowers do you prefer?", isMe: true),
+        Message(text: "El de girasol. ¿Puedes entregarlo mañana a las 5 p. m.?", isMe: false),
+        Message(text: "Sure thing!", isMe: true),
       ];
     }
   }
 
-// SAFE MOCK AI (Use this if Google API fails)
-  void _translateMessage(int index) async {
-    final msg = _messages[index];
-
-    // Toggle OFF
-    if (msg.isTranslated) {
-      setState(() => msg.isTranslated = false);
-      return;
-    }
-
-    // Toggle ON with Smart Logic
-    setState(() {
-      // Simulate "Loading" time
-      msg.isTranslated = true;
-
-      // Malay (Bob)
-      if (msg.text.contains("buka hari ini")) {
-        msg.translatedText = "Hello, is your shop open today?";
-      } else if (msg.text.contains("pukul 6")) {
-        msg.translatedText = "Yes, we are open until 6 PM.";
-      } else if (msg.text.contains("sampai")) {
-        msg.translatedText = "When will my order arrive?";
-      }
-      // Chinese (David)
-      else if (msg.text.contains("Ni hao")) {
-        msg.translatedText = "Hello, I would like to ask...";
-      } else if (msg.text.contains("duo shao qian")) {
-        msg.translatedText = "How much is this flower?";
-      }
-      // Fallback
-      else {
-        msg.translatedText = "Translation unavailable.";
-      }
-    });
-  }
-
+  // 2. Send Message Logic
   void _sendMessage() {
     if (_controller.text.isEmpty) return;
     setState(() {
@@ -108,79 +71,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               itemCount: _messages.length,
               itemBuilder: (context, index) {
                 final msg = _messages[index];
-                return _buildMessageBubble(msg, index);
+                // Use the dedicated Widget that handles Real AI translation
+                return ChatBubble(
+                  message: msg.text,
+                  isMe: msg.isMe,
+                );
               },
             ),
           ),
           _buildInputArea(),
         ],
-      ),
-    );
-  }
-
-  Widget _buildMessageBubble(Message msg, int index) {
-    // Show Translated Text OR Original Text
-    final displayText = msg.isTranslated ? (msg.translatedText ?? "") : msg.text;
-
-    return Align(
-      alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: const EdgeInsets.all(15),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-        decoration: BoxDecoration(
-          color: msg.isMe ? const Color(0xFF4A344D) : Colors.pink[50],
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              displayText,
-              style: TextStyle(
-                color: msg.isMe ? Colors.white : Colors.black87,
-                fontSize: 15,
-                // Add italics if it is a translation
-                fontStyle: msg.isTranslated ? FontStyle.italic : FontStyle.normal,
-              ),
-            ),
-
-            // TRANSLATE BUTTON (Only for received messages)
-            if (!msg.isMe) ...[
-              const SizedBox(height: 8),
-              GestureDetector(
-                onTap: () => _translateMessage(index),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                          Icons.g_translate,
-                          size: 14,
-                          color: msg.isTranslated ? Colors.pink : Colors.grey[700]
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        // Dynamic Label based on state
-                        msg.isTranslated ? "Show Original" : "Translate to English (AI)",
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: msg.isTranslated ? Colors.pink : Colors.grey[700],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            ]
-          ],
-        ),
       ),
     );
   }
@@ -215,6 +115,135 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 onPressed: _sendMessage,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// SEPARATE WIDGET: Handles AI Translation Logic internally
+// ---------------------------------------------------------------------------
+
+class ChatBubble extends StatefulWidget {
+  final String message;
+  final bool isMe;
+
+  const ChatBubble({super.key, required this.message, required this.isMe});
+
+  @override
+  State<ChatBubble> createState() => _ChatBubbleState();
+}
+
+class _ChatBubbleState extends State<ChatBubble> {
+  final AIService _aiService = AIService();
+  String? _translatedText;
+  bool _isTranslating = false;
+
+  void _translate() async {
+    setState(() => _isTranslating = true);
+
+    // CALL REAL AI SERVICE
+    String result = await _aiService.translateText(widget.message, "English");
+
+    if (mounted) {
+      setState(() {
+        _translatedText = result;
+        _isTranslating = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: widget.isMe ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.all(15),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+        decoration: BoxDecoration(
+          color: widget.isMe ? const Color(0xFF4A344D) : Colors.pink[50],
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1. Original Message
+            Text(
+              widget.message,
+              style: TextStyle(
+                color: widget.isMe ? Colors.white : Colors.black87,
+                fontSize: 15,
+              ),
+            ),
+
+            // 2. Translation Result (Appears after AI finishes)
+            if (_translatedText != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(widget.isMe ? 0.2 : 0.5),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Translated:",
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: widget.isMe ? Colors.white70 : Colors.black54,
+                      ),
+                    ),
+                    Text(
+                      _translatedText!,
+                      style: TextStyle(
+                        fontStyle: FontStyle.italic,
+                        color: widget.isMe ? Colors.white : Colors.black87,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            // 3. Translate Button (Only for incoming messages)
+            if (!widget.isMe && _translatedText == null && !_isTranslating) ...[
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: _translate,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.g_translate, size: 14, color: Colors.blue[700]),
+                    const SizedBox(width: 4),
+                    Text(
+                      "Translate to English",
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue[700],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            // 4. Loading Indicator
+            if (_isTranslating)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: 12, height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
           ],
         ),
       ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-// Adjust imports to match your project structure
 import '../earnings/earnings_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../products/product_list_screen.dart';
