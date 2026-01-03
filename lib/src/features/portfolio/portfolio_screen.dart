@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:bloma_florist/src/features/image_helper.dart';
-import 'dart:io';
+import 'package:google_fonts/google_fonts.dart';
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({super.key});
@@ -12,150 +9,172 @@ class PortfolioScreen extends StatefulWidget {
 }
 
 class _PortfolioScreenState extends State<PortfolioScreen> {
-  // Mock Data: List of "Image URLs" (using colors/icons to simulate images for the skeleton)
-  final List<XFile> _portfolioImages = [];
-  final ImageHelper _imageHelper = ImageHelper();
+  String _selectedFilter = "All Projects";
 
-  Future<void> _uploadImage() async {
-    final String? path = await _imageHelper.pickImageFromGallery();
+  // 1. YOUR STATIC ASSET DATA
+  // Note: 'images' now contains just the filenames, not full URLs.
+  final List<Map<String, dynamic>> _portfolioSections = [
+    {
+      "category": "Wedding",
+      "description": "Crafting timeless bouquets that celebrate your love story.",
+      "images": [
+        "assets/images/wedding1.jpg", // Make sure these names match your files!
+        "assets/images/wedding2.jpg",
+      ]
+    },
+    {
+      "category": "Birthday",
+      "description": "Brighten their day with blooms that speak from the heart.",
+      "images": [
+        "assets/images/birthday1.jpg",
+      ]
+    },
+    {
+      "category": "Corporate",
+      "description": "Elegant arrangements that elevate your professional space.",
+      "images": [
+        "assets/images/office1.jpg",
+        "assets/images/office2.jpg",
+      ]
+    },
+  ];
 
-    // 1. Check if the user is still on this screen
-    if (!mounted) return;
-
-    // 2. Now it is safe to use 'context'
-    if (path != null) {
-      setState(() {
-        _portfolioImages.add(XFile(path));
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Image added to portfolio!")),
-      );
-    }
+  // A "Fake" function to simulate adding a photo for the demo
+  void _simulateAddPhoto() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Demo Mode: Photo added temporarily!")),
+    );
+    setState(() {
+      // Just duplicating an existing asset to show the UI updates
+      (_portfolioSections[0]['images'] as List).add("assets/images/wedding1.jpg");
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    // Collect unique categories for the filter bubbles
+    final List<String> filters = ["All Projects", ..._portfolioSections.map((e) => e['category'] as String).toSet()];
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      // Floating Action Button to "Add" a new photo
+      backgroundColor: const Color(0xFFFDFBF7),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFFDFBF7),
+        elevation: 0,
+        centerTitle: true,
+        title: Text(
+          "Florist Portfolio",
+          style: GoogleFonts.playfairDisplay(
+            color: const Color(0xFF4A344D),
+            fontWeight: FontWeight.bold,
+            fontSize: 22,
+          ),
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _uploadImage,
+        onPressed: _simulateAddPhoto,
         backgroundColor: const Color(0xFF4A344D),
-        icon: const Icon(Icons.add_a_photo),
-        label: const Text("Add Photo"),
+        icon: const Icon(Icons.add_a_photo, color: Colors.white),
+        label: const Text("Add Photo", style: TextStyle(color: Colors.white)),
       ),
       body: SingleChildScrollView(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildProfileHeader(),
-            const Divider(thickness: 1, height: 30),
-            _buildPortfolioGrid(),
+            const SizedBox(height: 10),
+
+            // FILTER BUBBLES
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: filters.map((filter) => _buildFilterChip(filter)).toList(),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // PORTFOLIO LIST
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _portfolioSections.length,
+              itemBuilder: (context, index) {
+                final section = _portfolioSections[index];
+
+                // Filtering Logic
+                if (_selectedFilter != "All Projects" && section['category'] != _selectedFilter) {
+                  return const SizedBox.shrink();
+                }
+
+                return _buildPortfolioSection(section);
+              },
+            ),
+            const SizedBox(height: 80),
           ],
         ),
       ),
     );
   }
 
-  // SECTION 1: The Merchant's "Profile Image"
-  Widget _buildProfileHeader() {
-    return Center(
-      child: Column(
-        children: [
-          const SizedBox(height: 20),
-          // Stack allows us to put the "Edit" camera icon on top of the avatar
-          Stack(
-            children: [
-              Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.grey[200],
-                  border: Border.all(color: const Color(0xFF4A344D), width: 3),
-                  image: const DecorationImage(
-                    // Use a placeholder network image or asset here
-                    image: NetworkImage("https://via.placeholder.com/150"),
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF4A344D),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
-                ),
-              ),
-            ],
+  Widget _buildFilterChip(String label) {
+    bool isSelected = _selectedFilter == label;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedFilter = label),
+      child: Container(
+        margin: const EdgeInsets.only(right: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF4A344D) : Colors.transparent,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: isSelected ? Colors.transparent : Colors.grey[300]!),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.grey[600],
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
           ),
-          const SizedBox(height: 15),
-          const Text(
-            "Bloma Flower Shop",
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-          ),
-          const Text(
-            "Kuching, Sarawak",
-            style: TextStyle(color: Colors.grey),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  // SECTION 2: The Gallery Grid
-  Widget _buildPortfolioGrid() {
+  Widget _buildPortfolioSection(Map<String, dynamic> section) {
+    List<String> images = section['images'] as List<String>;
+
     return Padding(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.only(bottom: 30, left: 20, right: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "My Showcase (Images: ${_portfolioImages.length})", // <--- Add this counter
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            section['description'],
+            style: GoogleFonts.lato(fontSize: 15, height: 1.5, color: const Color(0xFF555555)),
           ),
-          const SizedBox(height: 10),
-          // GridView.builder is perfect for galleries
-          GridView.builder(
-            shrinkWrap: true, // Vital when inside a ScrollView
-            physics: const NeverScrollableScrollPhysics(), // Disables inner scrolling
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3, // 3 images across
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 1, // Square images
-            ),
-            itemCount: _portfolioImages.length,
-            itemBuilder: (context, index) {
-              final XFile image = _portfolioImages[index];
-
-              return Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  color: Colors.grey[200],
-                ),
-                child: ClipRRect( // Use ClipRRect to ensure corners are rounded
-                  borderRadius: BorderRadius.circular(10),
-                  child: kIsWeb
-                      ? Image.network(
-                    image.path, // On Web, the path is a 'blob:' URL
-                    fit: BoxFit.cover,
-                    errorBuilder: (c, e, s) => const Icon(Icons.error, color: Colors.red),
-                  )
-                      : Image.file(
-                    File(image.path), // On Mobile, we convert to File
-                    fit: BoxFit.cover,
-                    errorBuilder: (c, e, s) => const Icon(Icons.error, color: Colors.red),
+          const SizedBox(height: 15),
+          SizedBox(
+            height: 180,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: images.length,
+              itemBuilder: (context, index) {
+                return Container(
+                  width: 160,
+                  margin: const EdgeInsets.only(right: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(15),
+                    color: Colors.grey[200],
+                    image: DecorationImage(
+                      // HERE IS THE CHANGE: AssetImage instead of NetworkImage
+                      image: AssetImage(images[index]),
+                      fit: BoxFit.cover,
+                    ),
+                    boxShadow: [
+                      BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 5)),
+                    ],
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ],
       ),
