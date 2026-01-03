@@ -9,11 +9,10 @@ class DatabaseService {
   CollectionReference get _productsRef => _db.collection('products');
   CollectionReference get _ordersRef => _db.collection('orders');
 
-  // --- INVENTORY METHODS ---
+  // --- INVENTORY READ (Stream) ---
   Stream<List<Product>> getInventoryStream() {
     return _productsRef.snapshots().map((snapshot) {
       return snapshot.docs.map((doc) {
-        // FIX: Use fromFirestore, not fromMap
         return Product.fromFirestore(
           doc.data() as Map<String, dynamic>,
           doc.id,
@@ -22,17 +21,26 @@ class DatabaseService {
     });
   }
 
-  // Add Product
+  // --- INVENTORY ACTIONS ---
+
+  // 1. Add Product
   Future<void> addProduct(Product product) async {
     await _productsRef.add(product.toFirestore());
   }
 
-  // Update Product
+  // 2. Update Product (Full Edit)
   Future<void> updateProduct(Product product) async {
     await _productsRef.doc(product.id).update(product.toFirestore());
   }
 
-  // Delete Product
+  // 3. Toggle Availability (For Inventory Switch) <--- THIS WAS MISSING
+  Future<void> updateProductAvailability(String id, bool isAvailable) async {
+    await _productsRef.doc(id).update({
+      'isAvailable': isAvailable,
+    });
+  }
+
+  // 4. Delete Product
   Future<void> deleteProduct(String productId) async {
     await _productsRef.doc(productId).delete();
   }

@@ -4,7 +4,7 @@ class Product {
   final String category;
   final double price;
   final String? imagePath;
-  bool isAvailable;
+  bool isAvailable; // Not final, so we can toggle it locally if needed
 
   Product({
     required this.id,
@@ -25,6 +25,9 @@ class Product {
       category: data['category'] ?? 'Uncategorized',
       price: (data['price'] ?? 0.0).toDouble(),
       imagePath: data['imageUrl'] ?? '',
+      // --- THE FIX IS HERE ---
+      // We must read the value from Firebase. If it's missing, default to true.
+      isAvailable: data['isAvailable'] ?? true,
     );
   }
 
@@ -35,6 +38,7 @@ class Product {
       'category': category,
       'price': price,
       'imageUrl': imagePath,
+      'isAvailable': isAvailable, // Ensure we save this too
     };
   }
 }

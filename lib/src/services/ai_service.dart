@@ -2,7 +2,7 @@ import 'package:google_generative_ai/google_generative_ai.dart';
 
 class AIService {
   // Ideally, use an environment variable for the key in production
-  final String _apiKey = 'AIzaSyB2z4qOg_6YEqx1hRR8owNl8Y4kHlahzU4';
+  final String _apiKey = 'AIzaSyCFXmqsT3-nX8Vp_GUBRKjQggYiluQdPRo';
   late final GenerativeModel _model;
 
   AIService() {
