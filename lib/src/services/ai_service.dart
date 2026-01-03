@@ -1,9 +1,9 @@
 import 'package:google_generative_ai/google_generative_ai.dart';
-import 'package:bloma_florist/api_keys.dart';
+import 'package:bloma_florist/api_keys.dart'; // I didn't include in the github, Create your own api_key.dart file in the lib for it to works (ask me for the api key if u want)
 
 class AIService {
   // Ideally, use an environment variable for the key in production
-  final String _apiKey = googleApiKey;
+  final String _apiKey = googleApiKey; // const String googleApiKey = "your_api_key"; < this one must be in the api_key.dart file u created
   late final GenerativeModel _model;
 
   AIService() {
