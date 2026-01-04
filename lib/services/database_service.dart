@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:bloma_florist/src/data/product_model.dart';
-import 'package:bloma_florist/src/data/order_model.dart';
+import 'package:bloma_florist/data/product_model.dart';
+import 'package:bloma_florist/data/order_model.dart';
 
 class DatabaseService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;

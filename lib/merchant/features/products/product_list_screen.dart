@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'add_product_screen.dart';
 import 'package:flutter/foundation.dart'; // Required for 'kIsWeb'
-import 'package:bloma_florist/src/data/product_model.dart';
-import 'package:bloma_florist/src/services/database_service.dart'; // Import your service
+import 'package:bloma_florist/data/product_model.dart';
+import 'package:bloma_florist/services/database_service.dart'; // Import your service
 
 
 class ProductListScreen extends StatefulWidget {

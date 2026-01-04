@@ -20,6 +20,9 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       "images": [
         "assets/images/wedding1.jpg", // Make sure these names match your files!
         "assets/images/wedding2.jpg",
+        "assets/images/wedding3.jpg",
+        "assets/images/wedding4.jpg",
+
       ]
     },
     {

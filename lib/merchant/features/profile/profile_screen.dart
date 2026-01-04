@@ -1,9 +1,7 @@
-import 'dart:io'; // Needed for File (Mobile)
-import 'package:flutter/foundation.dart'; // Needed for kIsWeb (Web check)
 import 'package:flutter/material.dart';
-import 'package:bloma_florist/src/features/image_helper.dart'; // Make sure this path matches your project
+import 'my_account_screen.dart';
+// Note: Removed dart:io, foundation, and image_helper imports as they are no longer needed.
 
-// 1. CHANGE TO STATEFUL WIDGET
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -12,20 +10,8 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // 2. STATE VARIABLES
-  final ImageHelper _imageHelper = ImageHelper();
-  String? _profileImagePath; // Holds the path to the selected image
-
-  // 3. FUNCTION TO PICK IMAGE
-  Future<void> _pickImage() async {
-    final String? path = await _imageHelper.pickImageFromGallery();
-
-    if (path != null) {
-      setState(() {
-        _profileImagePath = path;
-      });
-    }
-  }
+  // Hardcoded profile image path
+  final String _profileImagePath = "assets/images/fleurslogo.png";
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +28,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.symmetric(vertical: 20),
         child: Column(
           children: [
-            // 1. PROFILE PICTURE SECTION
+            // --- PROFILE PICTURE SECTION ---
             const SizedBox(height: 20),
             Center(
               child: Stack(
@@ -58,31 +44,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         BoxShadow(
                           spreadRadius: 2,
                           blurRadius: 10,
-                          color: Colors.black.withValues(alpha: 0.1),                        ),
+                          color: Colors.black.withOpacity(0.1),
+                        ),
                       ],
                     ),
-                    // 4. THE WEB-SAFE IMAGE LOGIC
                     child: ClipOval(
-                      child: _getProfileImage(),
+                      child: Image.asset(
+                        _profileImagePath,
+                        width: 120,
+                        height: 120,
+                        fit: BoxFit.cover, // Ensures the logo fills the circle
+                        errorBuilder: (context, error, stackTrace) {
+                          // Fallback if the asset is missing
+                          return const Icon(Icons.person, color: Colors.grey, size: 50);
+                        },
+                      ),
                     ),
                   ),
 
-                  // The Camera Icon Button
+                  // The Camera Icon (Visual only now)
                   Positioned(
                     bottom: 0,
                     right: 0,
-                    child: GestureDetector(
-                      onTap: _pickImage, // <--- CONNECT THE FUNCTION HERE
-                      child: Container(
-                        height: 40,
-                        width: 40,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(width: 4, color: Colors.white),
-                          color: const Color(0xFFF5F6F9),
-                        ),
-                        child: const Icon(Icons.camera_alt_outlined, color: Colors.grey, size: 20),
+                    child: Container(
+                      height: 40,
+                      width: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(width: 4, color: Colors.white),
+                        color: const Color(0xFFF5F6F9),
                       ),
+                      child: const Icon(Icons.camera_alt_outlined, color: Colors.grey, size: 20),
                     ),
                   ),
                 ],
@@ -91,32 +83,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const SizedBox(height: 30),
 
-            // 2. MENU ITEMS
+            // --- MENU ITEMS ---
             ProfileMenuButton(
               text: "My Account",
               icon: Icons.person_outline,
-              press: () {},
+              press: () {
+                // NAVIGATE TO THE CRUD SCREEN
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const MyAccountScreen())
+                );
+              },
             ),
             ProfileMenuButton(
               text: "Notifications",
               icon: Icons.notifications_outlined,
-              press: () {},
+              press: () {
+                // TODO: Show 'Coming Soon'
+              },
             ),
             ProfileMenuButton(
               text: "Settings",
               icon: Icons.settings_outlined,
-              press: () {},
+              press: () {
+                // TODO: Show 'Coming Soon'
+              },
             ),
             ProfileMenuButton(
               text: "Help Center",
               icon: Icons.help_outline,
-              press: () {},
+              press: () {
+                // TODO: Show 'Coming Soon'
+              },
             ),
             ProfileMenuButton(
               text: "Log Out",
               icon: Icons.logout,
               press: () {
-                // Logout logic
+                // TODO: Logout logic
               },
               textColor: Colors.red,
             ),
@@ -125,48 +129,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-
-  // 5. HELPER METHOD TO DECIDE WHICH IMAGE WIDGET TO SHOW
-  Widget _getProfileImage() {
-    // 1. Define common properties to avoid repeating code
-    const double size = 120;
-    const BoxFit fit = BoxFit.cover; // Zooms in to fill the circle, cropping edges if needed
-
-    // 2. Placeholder if no image is selected
-    if (_profileImagePath == null) {
-      return Image.network(
-        "https://i.pravatar.cc/300",
-        width: size,
-        height: size,
-        fit: fit,
-      );
-    }
-
-    // 3. Handle Web vs Mobile
-    if (kIsWeb) {
-      return Image.network(
-        _profileImagePath!,
-        width: size,
-        height: size,
-        fit: fit,
-        // Optional: Aligns image to top-center (good for headshots)
-        alignment: Alignment.topCenter,
-        errorBuilder: (c, e, s) => const Icon(Icons.error, color: Colors.grey),
-      );
-    } else {
-      return Image.file(
-        File(_profileImagePath!),
-        width: size,
-        height: size,
-        fit: fit,
-        alignment: Alignment.topCenter,
-        errorBuilder: (c, e, s) => const Icon(Icons.error, color: Colors.grey),
-      );
-    }
-  }
 }
 
-// --- HELPER WIDGET FOR THE MENU BUTTONS (unchanged) ---
+// --- HELPER WIDGET (Unchanged) ---
 class ProfileMenuButton extends StatelessWidget {
   const ProfileMenuButton({
     super.key,
