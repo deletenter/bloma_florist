@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:bloma_florist/constants.dart';
+
 import 'home_screen.dart';
-import 'package:bloma_florist/customer/delivery/nearbyFlorist.dart';
 import 'package:bloma_florist/customer/chat/chat_screen.dart';
 import 'package:bloma_florist/customer/profile/profile_screen.dart';
+import 'package:bloma_florist/customer/delivery/delivery_screen.dart';
 
 const Color inActiveIconColor = Color(0xFFB6B6B6);
 
 class InitScreen extends StatefulWidget {
   const InitScreen({super.key});
-
   static String routeName = "/";
 
   @override
@@ -21,14 +21,12 @@ class _InitScreenState extends State<InitScreen> {
   int currentSelectedIndex = 0;
 
   void updateCurrentIndex(int index) {
-    setState(() {
-      currentSelectedIndex = index;
-    });
+    setState(() => currentSelectedIndex = index);
   }
 
   final pages = [
     const HomeScreen(),
-    const NearbyFloristsOsmPage(),
+    const DeliveryScreen(),
     ChatScreen(),
     const ProfileScreen(),
   ];

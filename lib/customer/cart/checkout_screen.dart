@@ -53,12 +53,12 @@ class CheckoutScreen extends StatelessWidget {
             return const Center(child: Text("Your cart is empty."));
           }
 
-          // Compute total
+          // Compute total (MYR)
           double total = 0;
           for (final d in docs) {
             final data = d.data() as Map<String, dynamic>;
-            final price = (data['price'] ?? 0 as num).toDouble();
-            final qty = (data['quantity'] ?? 1 as num).toInt();
+            final price = ((data['price'] ?? 0) as num).toDouble();
+            final qty = ((data['quantity'] ?? 1) as num).toInt();
             total += price * qty;
           }
 
@@ -71,8 +71,8 @@ class CheckoutScreen extends StatelessWidget {
                     children: docs.map((doc) {
                       final data = doc.data() as Map<String, dynamic>;
                       final name = (data['name'] ?? '') as String;
-                      final price = (data['price'] ?? 0 as num).toDouble();
-                      final qty = (data['quantity'] ?? 1 as num).toInt();
+                      final price = ((data['price'] ?? 0) as num).toDouble();
+                      final qty = ((data['quantity'] ?? 1) as num).toInt();
 
                       return ListTile(
                         title: Text(
@@ -88,15 +88,13 @@ class CheckoutScreen extends StatelessWidget {
                     }).toList(),
                   ),
                 ),
-
                 const Divider(height: 24),
-
                 Row(
                   children: [
                     const Text("Total", style: TextStyle(fontSize: 16)),
                     const Spacer(),
                     Text(
-                      "USD ${total.toStringAsFixed(2)}",
+                      "RM ${total.toStringAsFixed(2)}",
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -104,19 +102,16 @@ class CheckoutScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 12),
-
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton(
                     onPressed: () async {
-                      await _payWithPayPal(
+                      await _startPayPalCheckout(
                         context: context,
                         uid: uid,
-                        cartDocs: docs,
-                        totalAmount: total,
+                        cartDocs: docs.cast<QueryDocumentSnapshot>(),
                       );
                     },
                     child: const Text(
@@ -136,42 +131,44 @@ class CheckoutScreen extends StatelessWidget {
     );
   }
 
-  static Future<void> _payWithPayPal({
+  static Future<void> _startPayPalCheckout({
     required BuildContext context,
     required String uid,
     required List<QueryDocumentSnapshot> cartDocs,
-    required double totalAmount,
   }) async {
-    // Choose currency:
-    // If your PayPal setup supports MYR, use 'MYR'. Otherwise use 'USD' for sandbox.
-    const currency = 'MYR';
-
-    // Build items for PayPal (minimal required fields)
-    final items = cartDocs.map((d) {
-      final data = d.data() as Map<String, dynamic>;
-      final name = (data['name'] ?? '') as String;
-      final price = (data['price'] ?? 0 as num).toDouble();
-      final qty = (data['quantity'] ?? 1 as num).toInt();
-      final productid = (data['productid'] ?? '') as String;
-
-      return PaypalTransactionV2Item(
-        name: name,
-        description: name,
-        quantity: qty,
-        unitAmount: price,
-        currency: currency,
-        category: PayPalItemCategoryV2.physicalGoods,
-        sku: productid.isEmpty ? "" : productid,
+    // Step 1 + 3: Create pending order AND clear cart atomically
+    late final String orderId;
+    try {
+      orderId = await _createPendingOrderAndClearCart(
+        uid: uid,
+        cartDocs: cartDocs,
       );
-    }).toList();
+    } on FirebaseException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Firestore error: ${e.code}")));
+      }
+      return;
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      }
+      return;
+    }
 
-    // Item total should match sum(items)
+    // Step 2: Open PayPal
+    const currency = 'MYR';
+    final items = _buildPayPalItems(cartDocs: cartDocs, currency: currency);
+
     final itemTotal = items.fold<double>(
       0,
       (sum, it) => sum + (it.unitAmount * it.quantity),
     );
 
-    final order = PayPalOrderRequestV2(
+    final orderRequest = PayPalOrderRequestV2(
       intent: PayPalOrderIntentV2.capture,
       paymentSource: PayPalPaymentSourceV2(
         paymentMethodPreference:
@@ -193,45 +190,74 @@ class CheckoutScreen extends StatelessWidget {
 
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => PaypalCheckoutView(
+        builder: (paypalContext) => PaypalCheckoutView(
           version: PayPalApiVersion.v2,
           sandboxMode: true,
+
+          // Leave these null if the package handles token internally.
           getAccessToken: null,
           approvalUrl: null,
+
+          // NOTE: Do NOT hardcode these in production (use secure backend/env).
           clientId:
               "AbY9qpCL87Xv-I1GCm16yW5wWo-mcrAorMSBgsEE5LLYSPsGdrjYM7dIxWrfHlZ59wR3gWjbsd9Tg0Fv",
           secretKey:
               "EDvnpHhrHZiB9_ssp2LQ2hyDWvh1M_XoJUB0anaWcbKyqMEEJFgmKM1hVYlLckGWTnIz7MYMZFOd4wCo",
-          payPalOrder: order,
-          onUserPayment: (success, payment) async {
-            // Payment approved + captured (success contains capture data)
-            await _createOrderAndClearCart(uid: uid, cartDocs: cartDocs);
 
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("Payment successful. Order placed."),
-                ),
+          payPalOrder: orderRequest,
+
+          onUserPayment: (success, payment) async {
+            await _updateOrderStatus(
+              orderId: orderId,
+              status: 'paid',
+              extra: {
+                // Store only what you need; this object can be large.
+                'paypalPayment': payment,
+              },
+            );
+
+            if (paypalContext.mounted) {
+              ScaffoldMessenger.of(paypalContext).showSnackBar(
+                const SnackBar(content: Text("Payment successful.")),
               );
-              Navigator.pop(context); // close PayPal view
-              Navigator.pop(context); // back from checkout
+              Navigator.pop(paypalContext); // close PayPal view
+              Navigator.pop(paypalContext); // back from checkout
             }
+
+            if (paypalContext.mounted) {
+              ScaffoldMessenger.of(paypalContext).showSnackBar(
+                const SnackBar(content: Text("Payment not completed.")),
+              );
+              Navigator.pop(paypalContext);
+              Navigator.pop(paypalContext);
+            }
+
             return const Right<PayPalErrorModel, dynamic>(null);
           },
-          onError: (error) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text("PayPal error: ${error.message}")),
-              );
-              Navigator.pop(context);
-            }
-          },
-          onCancel: () {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
+
+          onCancel: () async {
+            await _updateOrderStatus(orderId: orderId, status: 'cancelled');
+
+            if (paypalContext.mounted) {
+              ScaffoldMessenger.of(paypalContext).showSnackBar(
                 const SnackBar(content: Text("Payment cancelled.")),
               );
-              Navigator.pop(context);
+              Navigator.pop(paypalContext);
+            }
+          },
+
+          onError: (error) async {
+            await _updateOrderStatus(
+              orderId: orderId,
+              status: 'failed',
+              extra: {'errorMessage': error.message},
+            );
+
+            if (paypalContext.mounted) {
+              ScaffoldMessenger.of(paypalContext).showSnackBar(
+                SnackBar(content: Text("PayPal error: ${error.message}")),
+              );
+              Navigator.pop(paypalContext);
             }
           },
         ),
@@ -239,7 +265,10 @@ class CheckoutScreen extends StatelessWidget {
     );
   }
 
-  static Future<void> _createOrderAndClearCart({
+  // ---------- Firestore helpers ----------
+
+  // Creates order with status "pending" AND clears cart in ONE batch commit (atomic).
+  static Future<String> _createPendingOrderAndClearCart({
     required String uid,
     required List<QueryDocumentSnapshot> cartDocs,
   }) async {
@@ -256,17 +285,72 @@ class CheckoutScreen extends StatelessWidget {
       };
     }).toList();
 
-    await db.collection('orders').add({
-      'uid': uid,
-      'items': items,
-      'status': 'paid',
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    final total = items.fold<num>(
+      0,
+      (sum, it) =>
+          sum + ((it['price'] ?? 0) as num) * ((it['quantity'] ?? 1) as num),
+    );
+
+    final orderRef = db.collection('orders').doc();
 
     final batch = db.batch();
+
+    // Create order
+    batch.set(orderRef, {
+      'uid': uid,
+      'items': items,
+      'total': total,
+      'status': 'pending',
+      'paymentMethod': 'paypal',
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    // Clear cart immediately
     for (final d in cartDocs) {
-      batch.delete(db.collection('product cart').doc(d.id));
+      batch.delete(d.reference);
     }
+
     await batch.commit();
+    return orderRef.id;
+  }
+
+  static Future<void> _updateOrderStatus({
+    required String orderId,
+    required String status,
+    Map<String, dynamic>? extra,
+  }) async {
+    final db = FirebaseFirestore.instance;
+
+    await db.collection('orders').doc(orderId).update({
+      'status': status,
+      'updatedAt': FieldValue.serverTimestamp(),
+      if (extra != null) ...extra,
+    });
+  }
+
+  // ---------- PayPal items helper ----------
+
+  static List<PaypalTransactionV2Item> _buildPayPalItems({
+    required List<QueryDocumentSnapshot> cartDocs,
+    required String currency,
+  }) {
+    return cartDocs.map((d) {
+      final data = d.data() as Map<String, dynamic>;
+      final name = (data['name'] ?? '') as String;
+      final price = ((data['price'] ?? 0) as num).toDouble();
+      final qty = ((data['quantity'] ?? 1) as num).toInt();
+      final productid = (data['productid'] ?? '').toString();
+
+      return PaypalTransactionV2Item(
+        name: name,
+        description: name,
+        quantity: qty,
+        unitAmount: price,
+        currency: currency,
+        category: PayPalItemCategoryV2.physicalGoods,
+        sku: productid.isEmpty ? "" : productid,
+      );
+    }).toList();
   }
 }
