@@ -9,6 +9,8 @@ import 'signup_screen.dart';
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
+  static const routeName = '/login';
+
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -22,16 +24,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // --- 2. LOGIN LOGIC ---
   Future<void> _handleLogin() async {
-    if (_emailController.text.isEmpty || _passwordController.text.isEmpty) return;
+    if (_emailController.text.isEmpty || _passwordController.text.isEmpty)
+      return;
 
     setState(() => _isLoading = true);
 
     try {
       // A. Auth with Firebase
-      UserCredential cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
-      );
+      UserCredential cred = await FirebaseAuth.instance
+          .signInWithEmailAndPassword(
+            email: _emailController.text.trim(),
+            password: _passwordController.text.trim(),
+          );
 
       // B. Fetch User Role
       DocumentSnapshot userDoc = await FirebaseFirestore.instance
@@ -48,18 +52,22 @@ class _LoginScreenState extends State<LoginScreen> {
             Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(builder: (_) => const MerchantDashboard()),
-                  (route) => false,
+              (route) => false,
             );
           } else {
             // For now, just show a snackbar if you don't have a Customer screen yet
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Customer login successful! (Screen pending)")),
+              const SnackBar(
+                content: Text("Customer login successful! (Screen pending)"),
+              ),
             );
           }
         }
       }
     } on FirebaseAuthException catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? "Error")));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message ?? "Error")));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -80,32 +88,43 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text("Welcome Back", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            const Text(
+              "Welcome Back",
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 30),
 
             // --- 3. CONNECT CONTROLLERS TO TEXT FIELDS ---
             TextField(
               controller: _emailController, // <--- This was missing
-              decoration: const InputDecoration(labelText: "Email", border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: "Email",
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 15),
             TextField(
-              controller: _passwordController, // <--- This was likely missing too
+              controller:
+                  _passwordController, // <--- This was likely missing too
               obscureText: true,
-              decoration: const InputDecoration(labelText: "Password", border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: "Password",
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 30),
 
             _isLoading
                 ? const CircularProgressIndicator()
                 : ElevatedButton(
-              onPressed: _handleLogin,
-              style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-              child: const Text("Log In"),
-            ),
+                    onPressed: _handleLogin,
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                    ),
+                    child: const Text("Log In"),
+                  ),
 
             // ... inside the Column in login_screen.dart ...
-
             const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -116,19 +135,22 @@ class _LoginScreenState extends State<LoginScreen> {
                     // Navigate to Signup Screen
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (context) => const SignupScreen()),
+                      MaterialPageRoute(
+                        builder: (context) => const SignupScreen(),
+                      ),
                     );
                   },
                   child: const Text(
                     "Sign Up",
-                    style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: Colors.blue,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
             ),
           ],
-
-
         ),
       ),
     );

@@ -1,11 +1,13 @@
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:bloma_florist/customer/chat/chat_model.dart';
 import 'package:bloma_florist/customer/chat/merchant_reply.dart';
 import 'package:bloma_florist/customer/chat/personal_chat.dart';
+import 'package:bloma_florist/customer/chat/merchant_reply2.dart';
+import 'package:bloma_florist/customer/chat/personal_chat2.dart';
 import 'package:bloma_florist/constants.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:http/http.dart' as http;
 
 class individualChat extends StatefulWidget {
   final ChatModel chatModel;
@@ -17,133 +19,198 @@ class individualChat extends StatefulWidget {
 }
 
 class _individualChatState extends State<individualChat> {
-  @override
-  void initState() {
-    super.initState();
-  }
+  static const String _googleAiApiKey =
+      "AIzaSyB0DDzOPt1m2N70-L4pZU_NwOLQSfXrP10";
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Scaffold(
-          backgroundColor: kPrimaryLightColor,
-          appBar: AppBar(
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => Navigator.pop(context),
+    return Scaffold(
+      backgroundColor: kPrimaryLightColor,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Row(
+          children: [
+            CircleAvatar(radius: 22, backgroundImage: widget.chatModel.icon),
+            const SizedBox(width: 10),
+            Text(
+              widget.chatModel.name,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-            title: Row(
-              children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundImage: widget.chatModel.icon,
+          ],
+        ),
+      ),
+      body: Stack(
+        children: [
+          ListView(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
+            children: [
+              GestureDetector(
+                onLongPress: () =>
+                    _showTranslateOption("Hi, I want to order this bouquet."),
+                child: const PersonalChat(),
+              ),
+              GestureDetector(
+                onLongPress: () => _showTranslateOption(
+                  "Sure, which bouquet are you interested in?",
                 ),
-                const SizedBox(width: 10),
-                Text(
-                  widget.chatModel.name,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                child: const MerchantReply(),
+              ),
+              GestureDetector(
+                onLongPress: () => _showTranslateOption(
+                  "Can it be delivered tomorrow morning?",
                 ),
-              ],
-            ),
-            actions: [
-              PopupMenuButton<String>(
-                onSelected: (value) {
-                  print(value);
-                },
-                itemBuilder: (BuildContext context) {
-                  return [
-                    PopupMenuItem(
-                      child: Text("View Portfolio"),
-                      value: "View Portfolio",
-                    ),
-                    PopupMenuItem(child: Text("Search"), value: "Search"),
-                    PopupMenuItem(
-                      child: Text("Report this Merchant"),
-                      value: "Report this merchant",
-                    ),
-                  ];
-                },
+                child: const PersonalChat2(),
+              ),
+              GestureDetector(
+                onLongPress: () => _showTranslateOption(
+                  "Yes, delivery is available tomorrow.",
+                ),
+                child: const MerchantReply2(),
               ),
             ],
           ),
-          body: Container(
-            height: MediaQuery.of(context).size.height,
-            width: MediaQuery.of(context).size.width,
-            child: Stack(
-              children: [
-                Container(
-                  height: MediaQuery.of(context).size.height - 140,
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      PersonalChat(),
-                      MerchantReply(),
-                      PersonalChat(),
-                      MerchantReply(),
-                      PersonalChat(),
-                      MerchantReply(),
-                      PersonalChat(),
-                      MerchantReply(),
-                      PersonalChat(),
-                      MerchantReply(),
-                    ],
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Card(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: TextFormField(
-                      keyboardType: TextInputType.multiline,
-                      maxLines: 3,
-                      minLines: 1,
-                      decoration: InputDecoration(
-                        hintText: "Type a message...",
-                        prefixIcon: IconButton(
-                          onPressed: () {
-                            showModalBottomSheet(
-                              backgroundColor: kPrimaryLightColor,
-                              context: context,
-                              builder: (builder) => attachmentSheet(),
-                            );
-                          },
-                          icon: Icon(Icons.add),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
+          _messageInput(),
+        ],
+      ),
     );
   }
 
-  Widget attachmentSheet() {
-    return Container(
-      height: 200,
-      width: MediaQuery.of(context).size.width,
+  // =========================
+  // TRANSLATION OPTIONS
+  // =========================
+  void _showTranslateOption(String originalText) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.translate),
+          title: const Text("Translate to Malay"),
+          onTap: () async {
+            Navigator.pop(context);
+
+            _showLoading();
+
+            try {
+              final translated = await _translateWithGoogleAI(originalText);
+
+              if (!mounted) return;
+
+              Navigator.pop(context); // close loading
+              _showTranslatedDialog(translated);
+            } catch (e) {
+              if (!mounted) return;
+              Navigator.pop(context);
+              _showError(e.toString());
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  // =========================
+  // GOOGLE AI TRANSLATION
+  // =========================
+  Future<String> _translateWithGoogleAI(String text) async {
+    final uri = Uri.parse(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=$_googleAiApiKey",
+    );
+
+    final response = await http.post(
+      uri,
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({
+        "contents": [
+          {
+            "parts": [
+              {
+                "text":
+                    "Translate the following text into Bahasa Melayu only:\n\n$text",
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception("Translation failed (${response.statusCode})");
+    }
+
+    final data = jsonDecode(response.body);
+    return data['candidates'][0]['content']['parts'][0]['text'];
+  }
+
+  // =========================
+  // UI HELPERS
+  // =========================
+  void _showTranslatedDialog(String text) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text("Terjemahan"),
+        content: Text(text),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Tutup"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showLoading() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+  }
+
+  void _showError(String message) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text("Error"),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("OK"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _messageInput() {
+    return Align(
+      alignment: Alignment.bottomCenter,
       child: Card(
-        margin: EdgeInsets.all(18),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircleAvatar(
-              radius: 12,
-              child: SvgPicture.asset(
-                "assets/icons/product.svg",
-                height: 100,
-                width: 100,
-              ),
+        margin: const EdgeInsets.all(8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+        child: TextFormField(
+          maxLines: 3,
+          minLines: 1,
+          decoration: InputDecoration(
+            hintText: "Type a message...",
+            border: InputBorder.none,
+            prefixIcon: IconButton(
+              icon: const Icon(Icons.add),
+              onPressed: () {},
             ),
-            SizedBox(height: 10),
-            Text("Product", style: TextStyle(fontSize: 16)),
-          ],
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 12,
+            ),
+          ),
         ),
       ),
     );

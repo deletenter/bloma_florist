@@ -32,11 +32,6 @@ class MerchantReply extends StatelessWidget {
                   style: TextStyle(fontSize: 20, color: Colors.black),
                 ),
               ),
-              Positioned(
-                bottom: 4,
-                right: 10,
-                child: Text("20:58", style: TextStyle(color: Colors.black)),
-              ),
             ],
           ),
         ),

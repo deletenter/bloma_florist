@@ -11,6 +11,8 @@ import '../profile/profile_screen.dart';
 class MerchantDashboard extends StatefulWidget {
   const MerchantDashboard({super.key});
 
+  static const routeName = '/merchant-dashboard';
+
   @override
   State<MerchantDashboard> createState() => _MerchantDashboardState();
 }
@@ -25,9 +27,7 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-        child: _buildBody(),
-      ),
+      body: SafeArea(child: _buildBody()),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
@@ -36,10 +36,26 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
         unselectedItemColor: Colors.grey,
         showUnselectedLabels: true,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.storefront_outlined), activeIcon: Icon(Icons.storefront), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.photo_library_outlined), activeIcon: Icon(Icons.photo_library), label: 'Portfolio'),
-          BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_outline), activeIcon: Icon(Icons.chat_bubble), label: 'Chat'),
-          BottomNavigationBarItem(icon: Icon(Icons.person_outline), activeIcon: Icon(Icons.person), label: 'User'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.storefront_outlined),
+            activeIcon: Icon(Icons.storefront),
+            label: 'Home',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.photo_library_outlined),
+            activeIcon: Icon(Icons.photo_library),
+            label: 'Portfolio',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.chat_bubble_outline),
+            activeIcon: Icon(Icons.chat_bubble),
+            label: 'Chat',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person_outline),
+            activeIcon: Icon(Icons.person),
+            label: 'User',
+          ),
         ],
       ),
     );
@@ -79,8 +95,14 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Sales Overview", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              Text("Last 7 Days", style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+              const Text(
+                "Sales Overview",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              Text(
+                "Last 7 Days",
+                style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+              ),
             ],
           ),
           const SizedBox(height: 15),
@@ -89,7 +111,10 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
           const SizedBox(height: 30),
 
           // --- CHART 2: ORDERS PIE CHART ---
-          const Text("Order Status", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const Text(
+            "Order Status",
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 15),
           _buildPieChartSection(),
 
@@ -109,7 +134,10 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
         prefixIcon: const Icon(Icons.search),
         filled: true,
         fillColor: Colors.grey[100],
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide.none,
+        ),
       ),
     );
   }
@@ -125,9 +153,22 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Welcome back!", style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+          const Text(
+            "Welcome back!",
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 5),
-          Text("Here is your daily summary", style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 14)),
+          Text(
+            "Here is your daily summary",
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.8),
+              fontSize: 14,
+            ),
+          ),
         ],
       ),
     );
@@ -138,30 +179,46 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         _buildCategoryIcon(
-            Icons.bolt,
-            "Products",
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProductListScreen()))
+          Icons.bolt,
+          "Products",
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ProductListScreen()),
+          ),
         ),
         _buildCategoryIcon(
-            Icons.inventory_2_outlined,
-            "Inventory",
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen()))
+          Icons.inventory_2_outlined,
+          "Inventory",
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const InventoryScreen()),
+          ),
         ),
         _buildCategoryIcon(
-            Icons.shopping_cart_outlined,
-            "Orders",
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OrderListScreen()))
+          Icons.shopping_cart_outlined,
+          "Orders",
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const OrderListScreen()),
+          ),
         ),
         _buildCategoryIcon(
-            Icons.account_balance_wallet_outlined,
-            "Earnings",
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EarningsScreen()))
+          Icons.account_balance_wallet_outlined,
+          "Earnings",
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => EarningsScreen()),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildCategoryIcon(IconData icon, String label, {VoidCallback? onTap}) {
+  Widget _buildCategoryIcon(
+    IconData icon,
+    String label, {
+    VoidCallback? onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -169,13 +226,16 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-                color: Colors.orange[50],
-                borderRadius: BorderRadius.circular(12)
+              color: Colors.orange[50],
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: Colors.orange[800]),
           ),
           const SizedBox(height: 8),
-          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+          ),
         ],
       ),
     );
@@ -191,7 +251,11 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 5)),
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            blurRadius: 10,
+            offset: const Offset(0, 5),
+          ),
         ],
         border: Border.all(color: Colors.grey.shade200),
       ),
@@ -206,11 +270,22 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
               sideTitles: SideTitles(
                 showTitles: true,
                 getTitlesWidget: (value, meta) {
-                  const titles = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                  const titles = [
+                    'Mon',
+                    'Tue',
+                    'Wed',
+                    'Thu',
+                    'Fri',
+                    'Sat',
+                    'Sun',
+                  ];
                   if (value.toInt() >= 0 && value.toInt() < titles.length) {
                     return Padding(
                       padding: const EdgeInsets.only(top: 8.0),
-                      child: Text(titles[value.toInt()], style: TextStyle(color: Colors.grey[400], fontSize: 10)),
+                      child: Text(
+                        titles[value.toInt()],
+                        style: TextStyle(color: Colors.grey[400], fontSize: 10),
+                      ),
                     );
                   }
                   return const Text('');
@@ -223,14 +298,23 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
           lineBarsData: [
             LineChartBarData(
               spots: const [
-                FlSpot(0, 3), FlSpot(1, 1.5), FlSpot(2, 4), FlSpot(3, 2.5), FlSpot(4, 5), FlSpot(5, 3.5), FlSpot(6, 6),
+                FlSpot(0, 3),
+                FlSpot(1, 1.5),
+                FlSpot(2, 4),
+                FlSpot(3, 2.5),
+                FlSpot(4, 5),
+                FlSpot(5, 3.5),
+                FlSpot(6, 6),
               ],
               isCurved: true,
               color: brandColor,
               barWidth: 3,
               isStrokeCapRound: true,
               dotData: FlDotData(show: false),
-              belowBarData: BarAreaData(show: true, color: brandColor.withOpacity(0.1)),
+              belowBarData: BarAreaData(
+                show: true,
+                color: brandColor.withOpacity(0.1),
+              ),
             ),
           ],
         ),
@@ -245,7 +329,11 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 5)),
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            blurRadius: 10,
+            offset: const Offset(0, 5),
+          ),
         ],
         border: Border.all(color: Colors.grey.shade200),
       ),
@@ -291,7 +379,7 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
               const SizedBox(height: 10),
               _buildLegendItem(Colors.grey[200]!, "Cancelled (25%)"),
             ],
-          )
+          ),
         ],
       ),
     );
@@ -306,7 +394,14 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
           decoration: BoxDecoration(shape: BoxShape.circle, color: color),
         ),
         const SizedBox(width: 8),
-        Text(text, style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500)),
+        Text(
+          text,
+          style: TextStyle(
+            color: Colors.grey[700],
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ],
     );
   }

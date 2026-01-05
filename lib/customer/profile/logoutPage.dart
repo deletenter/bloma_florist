@@ -5,7 +5,8 @@ import 'package:bloma_florist/auth/login_screen.dart';
 Future<void> logout(BuildContext context) async {
   await FirebaseAuth.instance.signOut();
 
-  // Clear all previous routes, go to LoginScreen
+  if (!context.mounted) return;
+
   Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute(builder: (_) => const LoginScreen()),
     (route) => false,
