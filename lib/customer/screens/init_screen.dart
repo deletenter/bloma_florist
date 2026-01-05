@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:bloma_florist/constants.dart';
 import 'home_screen.dart';
-import 'package:bloma_florist/customer/delivery/delivery_screen.dart';
+import 'package:bloma_florist/customer/delivery/nearbyFlorist.dart';
 import 'package:bloma_florist/customer/chat/chat_screen.dart';
 import 'package:bloma_florist/customer/profile/profile_screen.dart';
 
@@ -28,7 +28,7 @@ class _InitScreenState extends State<InitScreen> {
 
   final pages = [
     const HomeScreen(),
-    const DeliveryScreen(),
+    const NearbyFloristsOsmPage(),
     ChatScreen(),
     const ProfileScreen(),
   ];
@@ -36,7 +36,7 @@ class _InitScreenState extends State<InitScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: pages[currentSelectedIndex],
+      body: IndexedStack(index: currentSelectedIndex, children: pages),
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: kPrimaryLightColor,
         onTap: updateCurrentIndex,

@@ -1,5 +1,5 @@
 class Products {
-  final String id;
+  final String productid;
   final String image;
   final String name;
   final double price;
@@ -7,7 +7,7 @@ class Products {
   bool isFavorite;
 
   Products({
-    required this.id,
+    required this.productid,
     required this.image,
     required this.name,
     required this.price,

@@ -1,6 +1,8 @@
 import 'package:bloma_florist/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:bloma_florist/customer/home/product/product.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ProductDetails extends StatefulWidget {
   final Products product;
@@ -12,19 +14,59 @@ class ProductDetails extends StatefulWidget {
 
 class ProductDetailsState extends State<ProductDetails> {
   int quantity = 1;
+  bool _isAdding = false;
 
   void increaseQty() => setState(() => quantity++);
   void decreaseQty() => setState(() {
     if (quantity > 1) quantity--;
   });
 
-  void addToCart() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Added ${widget.product.name} x$quantity to cart'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+  Future<void> addToCart() async {
+    if (_isAdding) return;
+
+    setState(() => _isAdding = true);
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw Exception("User not logged in.");
+      }
+
+      final uid = user.uid;
+      final docId = '${uid}_${widget.product.productid}';
+
+      await FirebaseFirestore.instance
+          .collection('product cart')
+          .doc(docId)
+          .set({
+            'uid': uid,
+            'productid': widget
+                .product
+                .productid,
+            'name': widget.product.name,
+            'image': widget.product.image,
+            'price': widget.product.price, 
+            'quantity': quantity,
+          }, SetOptions(merge: true)); 
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Added ${widget.product.name} x$quantity to cart'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to add to cart: $e'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isAdding = false);
+    }
   }
 
   @override
@@ -135,20 +177,28 @@ class ProductDetailsState extends State<ProductDetails> {
                     child: SizedBox(
                       height: 48,
                       child: ElevatedButton(
-                        onPressed: addToCart,
+                        onPressed: _isAdding ? null : addToCart,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: kPrimaryColor,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ),
-                        child: const Text(
-                          'Add to Cart',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        child: _isAdding
+                            ? const SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text(
+                                'Add to Cart',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                       ),
                     ),
                   ),
