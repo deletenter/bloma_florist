@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:bloma_florist/auth/login_screen.dart';
 
-class Logoutpage extends StatelessWidget {
-  const Logoutpage({super.key});
+Future<void> logout(BuildContext context) async {
+  await FirebaseAuth.instance.signOut();
 
-  @override
-  Widget build(BuildContext context) {
-    return Column();
-  }
+  // Clear all previous routes, go to LoginScreen
+  Navigator.of(context).pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => const LoginScreen()),
+    (route) => false,
+  );
 }
