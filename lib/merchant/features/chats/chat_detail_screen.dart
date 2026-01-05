@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:bloma_florist/src/data/message_model.dart';
-import 'package:bloma_florist/src/services/ai_service.dart';
+import 'package:bloma_florist/data/message_model.dart';
+import 'package:bloma_florist/services/ai_service.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final String customerName;

@@ -2,9 +2,9 @@ import 'dart:convert'; // Required for Base64
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'; // For kIsWeb
-import 'package:bloma_florist/src/features/image_helper.dart';
-import 'package:bloma_florist/src/data/product_model.dart';
-import 'package:bloma_florist/src/services/database_service.dart';
+import 'package:bloma_florist/merchant/features/image_helper.dart';
+import 'package:bloma_florist/data/product_model.dart';
+import 'package:bloma_florist/services/database_service.dart';
 
 class AddProductScreen extends StatefulWidget {
   final Product? existingProduct;

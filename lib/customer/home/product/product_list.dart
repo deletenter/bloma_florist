@@ -3,7 +3,7 @@ import 'package:bloma_florist/customer/home/product/product.dart';
 class ProductList {
   static List<Products> products = [
     Products(
-      id: '1',
+      productid: '1',
       image: 'assets/images/congratsBloom.jpg',
       name: 'Congrats Bloom Bouquet',
       description:
@@ -12,7 +12,7 @@ class ProductList {
       isFavorite: true,
     ),
     Products(
-      id: '2',
+      productid: '2',
       image: 'assets/images/enchantedRose.jpg',
       name: 'Enchanted Rose Bouquet',
       description:
@@ -21,7 +21,7 @@ class ProductList {
       isFavorite: true,
     ),
     Products(
-      id: '3',
+      productid: '3',
       image: 'assets/images/babyBreathe.jpg',
       name: 'Baby Breathe Flower',
       description:
@@ -30,7 +30,7 @@ class ProductList {
       isFavorite: false,
     ),
     Products(
-      id: '4',
+      productid: '4',
       image: 'assets/images/carnation.jpg',
       name: 'Carnation Flower',
       description:
@@ -39,7 +39,7 @@ class ProductList {
       isFavorite: true,
     ),
     Products(
-      id: '5',
+      productid: '5',
       image: 'assets/images/chrysanthenum.jpg',
       name: 'Chrysanthemum Flower',
       description:
@@ -48,7 +48,7 @@ class ProductList {
       isFavorite: true,
     ),
     Products(
-      id: '6',
+      productid: '6',
       image: 'assets/images/gerbera.jpg',
       name: 'Gerbera Flower',
       description:
@@ -57,7 +57,7 @@ class ProductList {
       isFavorite: true,
     ),
     Products(
-      id: '7',
+      productid: '7',
       image: 'assets/images/hydrangea.png',
       name: 'Hydrangea Flower',
       description:
