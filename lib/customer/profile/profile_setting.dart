@@ -1,4 +1,5 @@
 import 'package:bloma_florist/constants.dart';
+import 'package:bloma_florist/customer/profile/logoutPage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'notificationsPage.dart';
@@ -142,9 +143,9 @@ class profileSetting extends StatelessWidget {
             child: const Text("Cancel"),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
-              // TODO: logout logic
+              await logout(context);
             },
             child: const Text("Logout"),
           ),

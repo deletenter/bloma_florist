@@ -1,3 +1,4 @@
+import 'package:bloma_florist/customer/screens/init_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -56,10 +57,10 @@ class _LoginScreenState extends State<LoginScreen> {
             );
           } else {
             // For now, just show a snackbar if you don't have a Customer screen yet
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text("Customer login successful! (Screen pending)"),
-              ),
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(builder: (_) => const InitScreen()),
+              (route) => false,
             );
           }
         }

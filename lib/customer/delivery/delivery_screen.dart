@@ -30,7 +30,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
         .where('uid', isEqualTo: uid);
 
     return Scaffold(
-      appBar: AppBar(title: const Text("My Orders")),
+      appBar: AppBar(title: const Text("My Orders", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),), centerTitle: true,),
       body: StreamBuilder<QuerySnapshot>(
         stream: ordersQuery.snapshots(),
         builder: (context, snapshot) {
