@@ -1,5 +1,4 @@
-import 'dart:convert';
-
+import 'package:translator/translator.dart';
 import 'package:bloma_florist/customer/chat/chat_model.dart';
 import 'package:bloma_florist/customer/chat/merchant_reply.dart';
 import 'package:bloma_florist/customer/chat/personal_chat.dart';
@@ -7,7 +6,6 @@ import 'package:bloma_florist/customer/chat/merchant_reply2.dart';
 import 'package:bloma_florist/customer/chat/personal_chat2.dart';
 import 'package:bloma_florist/constants.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
 class individualChat extends StatefulWidget {
   final ChatModel chatModel;
@@ -19,8 +17,11 @@ class individualChat extends StatefulWidget {
 }
 
 class _individualChatState extends State<individualChat> {
-  static const String _googleAiApiKey =
-      "AIzaSyDM8iRsosBneH-0LKloDARCSL4pMXREcHs";
+  final GoogleTranslator _translator = GoogleTranslator();
+
+  // Store translation per messageId
+  final Map<String, String> _translatedById = {};
+  final Map<String, bool> _loadingById = {};
 
   @override
   Widget build(BuildContext context) {
@@ -47,28 +48,25 @@ class _individualChatState extends State<individualChat> {
           ListView(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
             children: [
-              GestureDetector(
-                onLongPress: () =>
-                    _showTranslateOption("Hi, I want to order this bouquet."),
-                child: const PersonalChat(),
+              _messageWithTranslate(
+                messageId: "m1",
+                originalText: "Hi, I want to order this bouquet.",
+                bubble: const PersonalChat(),
               ),
-              GestureDetector(
-                onLongPress: () => _showTranslateOption(
-                  "Sure, which bouquet are you interested in?",
-                ),
-                child: const MerchantReply(),
+              _messageWithTranslate(
+                messageId: "m2",
+                originalText: "Sure, which bouquet are you interested in?",
+                bubble: const MerchantReply(),
               ),
-              GestureDetector(
-                onLongPress: () => _showTranslateOption(
-                  "Can it be delivered tomorrow morning?",
-                ),
-                child: const PersonalChat2(),
+              _messageWithTranslate(
+                messageId: "m3",
+                originalText: "Can it be delivered tomorrow morning?",
+                bubble: const PersonalChat2(),
               ),
-              GestureDetector(
-                onLongPress: () => _showTranslateOption(
-                  "Yes, delivery is available tomorrow.",
-                ),
-                child: const MerchantReply2(),
+              _messageWithTranslate(
+                messageId: "m4",
+                originalText: "Yes, delivery is available tomorrow.",
+                bubble: const MerchantReply2(),
               ),
             ],
           ),
@@ -78,127 +76,135 @@ class _individualChatState extends State<individualChat> {
     );
   }
 
-  void _showTranslateOption(String originalText) {
+  // =========================
+  // Wrap bubble + translation underneath
+  // =========================
+  Widget _messageWithTranslate({
+    required String messageId,
+    required String originalText,
+    required Widget bubble,
+  }) {
+    final isLoading = _loadingById[messageId] == true;
+    final translated = _translatedById[messageId];
+
+    return GestureDetector(
+      onLongPress: () => _showTranslateOption(messageId, originalText),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          bubble,
+
+          // show loading under message
+          if (isLoading)
+            const Padding(
+              padding: EdgeInsets.only(left: 12, top: 6, bottom: 10),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 8),
+                  Text("Translating...", style: TextStyle(fontSize: 12)),
+                ],
+              ),
+            ),
+
+          // show translation under message
+          if (!isLoading && translated != null && translated.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 12, top: 6, bottom: 10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.75),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  translated,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontStyle: FontStyle.italic,
+                    color: Colors.black87,
+                  ),
+                ),
+              ),
+            ),
+
+          if (!isLoading && (translated == null || translated.isEmpty))
+            const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+
+  // =========================
+  // Bottom sheet option
+  // =========================
+  void _showTranslateOption(String messageId, String originalText) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (_) => SafeArea(
-        child: ListTile(
-          leading: const Icon(Icons.translate),
-          title: const Text("Translate to Malay"),
-          onTap: () async {
-            Navigator.pop(context);
-            _showLoading();
-
-            try {
-              final translated = await _translateWithGoogleAI(originalText);
-
-              if (!mounted) return;
-
-              Navigator.pop(context); // close loading
-              _showTranslatedDialog(translated);
-            } catch (e) {
-              if (!mounted) return;
-              Navigator.pop(context);
-              _showError(e.toString());
-            }
-          },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.translate),
+              title: const Text("Translate to Malay"),
+              onTap: () async {
+                Navigator.pop(context);
+                await _translateAndShow(messageId, originalText);
+              },
+            ),
+            if (_translatedById.containsKey(messageId))
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text("Remove translation"),
+                onTap: () {
+                  Navigator.pop(context);
+                  setState(() => _translatedById.remove(messageId));
+                },
+              ),
+          ],
         ),
       ),
     );
   }
 
-  Future<String> _translateWithGoogleAI(String text) async {
-    final uri = Uri.parse(
-      "https://generativelanguage.googleapis.com/v1beta/models/"
-      "gemini-2.0-flash:generateContent?key=$_googleAiApiKey",
-    );
+  // =========================
+  // Translate and store under message
+  // =========================
+  Future<void> _translateAndShow(String messageId, String text) async {
+    setState(() => _loadingById[messageId] = true);
 
-    final body = {
-      "contents": [
-        {
-          "role": "user",
-          "parts": [
-            {
-              "text":
-                  "Translate the following text into Bahasa Melayu only. "
-                  "Do not explain. Output translation only.\n\n$text",
-            },
-          ],
-        },
-      ],
-    };
+    try {
+      final result = await _translator.translate(text, from: 'auto', to: 'ms');
 
-    final response = await http.post(
-      uri,
-      headers: {"Content-Type": "application/json"},
-      body: jsonEncode(body),
-    );
+      if (!mounted) return;
+      setState(() {
+        _translatedById[messageId] = result.text.trim();
+        _loadingById[messageId] = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingById[messageId] = false);
 
-    if (response.statusCode != 200) {
-      // Include response body to see the exact reason (model not enabled, key restricted, billing, etc.)
-      throw Exception(
-        "Translation failed (${response.statusCode}): ${response.body}",
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Translate failed: $e")));
     }
-
-    final data = jsonDecode(response.body);
-
-    final candidates = data["candidates"];
-    if (candidates == null || candidates.isEmpty) {
-      throw Exception("No candidates returned: ${response.body}");
-    }
-
-    final parts = candidates[0]["content"]?["parts"];
-    if (parts == null || parts.isEmpty) {
-      throw Exception("No content parts returned: ${response.body}");
-    }
-
-    return (parts[0]["text"] ?? "").toString().trim();
   }
 
-  void _showTranslatedDialog(String text) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Terjemahan"),
-        content: Text(text.isEmpty ? "No output" : text),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Tutup"),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showLoading() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
-    );
-  }
-
-  void _showError(String message) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Error"),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("OK"),
-          ),
-        ],
-      ),
-    );
-  }
-
+  // =========================
+  // Input bar (unchanged)
+  // =========================
   Widget _messageInput() {
     return Align(
       alignment: Alignment.bottomCenter,

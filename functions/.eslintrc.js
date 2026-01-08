@@ -1,10 +1,10 @@
 module.exports = {
   env: {
-    es6: true,
     node: true,
+    es2021: true,
   },
   parserOptions: {
-    "ecmaVersion": 2018,
+    "ecmaVersion": 2021,
   },
   extends: [
     "eslint:recommended",
