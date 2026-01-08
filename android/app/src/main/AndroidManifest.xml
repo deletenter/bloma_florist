@@ -5,7 +5,7 @@
     <application
         android:label="bloma_florist"
         android:name="${applicationName}"
-        android:icon="@mipmap/bloma-icon">
+        android:icon="@mipmap/bloma_icon">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -130,7 +130,7 @@ class profileSetting extends StatelessWidget {
     );
   }
 
-  // 🔔 Logout confirmation dialog
+  // Logout confirmation dialog
   void _showLogoutDialog(BuildContext context) {
     showDialog(
       context: context,

@@ -78,9 +78,6 @@ class _individualChatState extends State<individualChat> {
     );
   }
 
-  // =========================
-  // TRANSLATION OPTIONS
-  // =========================
   void _showTranslateOption(String originalText) {
     showModalBottomSheet(
       context: context,
@@ -93,7 +90,6 @@ class _individualChatState extends State<individualChat> {
           title: const Text("Translate to Malay"),
           onTap: () async {
             Navigator.pop(context);
-
             _showLoading();
 
             try {
@@ -114,48 +110,62 @@ class _individualChatState extends State<individualChat> {
     );
   }
 
-  // =========================
-  // GOOGLE AI TRANSLATION
-  // =========================
+  // ✅ FIXED: correct model + role + better error messages
   Future<String> _translateWithGoogleAI(String text) async {
     final uri = Uri.parse(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=$_googleAiApiKey",
+      "https://generativelanguage.googleapis.com/v1beta/models/"
+      "gemini-2.0-flash:generateContent?key=$_googleAiApiKey",
     );
+
+    final body = {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text":
+                  "Translate the following text into Bahasa Melayu only. "
+                  "Do not explain. Output translation only.\n\n$text",
+            },
+          ],
+        },
+      ],
+    };
 
     final response = await http.post(
       uri,
       headers: {"Content-Type": "application/json"},
-      body: jsonEncode({
-        "contents": [
-          {
-            "parts": [
-              {
-                "text":
-                    "Translate the following text into Bahasa Melayu only:\n\n$text",
-              },
-            ],
-          },
-        ],
-      }),
+      body: jsonEncode(body),
     );
 
     if (response.statusCode != 200) {
-      throw Exception("Translation failed (${response.statusCode})");
+      // Include response body to see the exact reason (model not enabled, key restricted, billing, etc.)
+      throw Exception(
+        "Translation failed (${response.statusCode}): ${response.body}",
+      );
     }
 
     final data = jsonDecode(response.body);
-    return data['candidates'][0]['content']['parts'][0]['text'];
+
+    final candidates = data["candidates"];
+    if (candidates == null || candidates.isEmpty) {
+      throw Exception("No candidates returned: ${response.body}");
+    }
+
+    final parts = candidates[0]["content"]?["parts"];
+    if (parts == null || parts.isEmpty) {
+      throw Exception("No content parts returned: ${response.body}");
+    }
+
+    return (parts[0]["text"] ?? "").toString().trim();
   }
 
-  // =========================
-  // UI HELPERS
-  // =========================
   void _showTranslatedDialog(String text) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text("Terjemahan"),
-        content: Text(text),
+        content: Text(text.isEmpty ? "No output" : text),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

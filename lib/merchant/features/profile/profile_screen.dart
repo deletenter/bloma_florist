@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'my_account_screen.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 // Note: Removed dart:io, foundation, and image_helper imports as they are no longer needed.
 
 class ProfileScreen extends StatefulWidget {
@@ -18,7 +19,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text("Profile", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: const Text(
+          "Profile",
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+        ),
         centerTitle: true,
         backgroundColor: Colors.white,
         elevation: 0,
@@ -56,7 +60,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         fit: BoxFit.cover, // Ensures the logo fills the circle
                         errorBuilder: (context, error, stackTrace) {
                           // Fallback if the asset is missing
-                          return const Icon(Icons.person, color: Colors.grey, size: 50);
+                          return const Icon(
+                            Icons.person,
+                            color: Colors.grey,
+                            size: 50,
+                          );
                         },
                       ),
                     ),
@@ -74,7 +82,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         border: Border.all(width: 4, color: Colors.white),
                         color: const Color(0xFFF5F6F9),
                       ),
-                      child: const Icon(Icons.camera_alt_outlined, color: Colors.grey, size: 20),
+                      child: const Icon(
+                        Icons.camera_alt_outlined,
+                        color: Colors.grey,
+                        size: 20,
+                      ),
                     ),
                   ),
                 ],
@@ -90,8 +102,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               press: () {
                 // NAVIGATE TO THE CRUD SCREEN
                 Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const MyAccountScreen())
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const MyAccountScreen(),
+                  ),
                 );
               },
             ),
@@ -119,16 +133,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ProfileMenuButton(
               text: "Log Out",
               icon: Icons.logout,
-              press: () {
-                // TODO: Logout logic
-              },
               textColor: Colors.red,
+              press: () {
+                showLogoutDialog(context);
+              },
             ),
           ],
         ),
       ),
     );
   }
+}
+
+void showLogoutDialog(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (_) => AlertDialog(
+      title: const Text("Logout"),
+      content: const Text("Are you sure you want to logout?"),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Cancel"),
+        ),
+        TextButton(
+          onPressed: () async {
+            Navigator.pop(context);
+            await FirebaseAuth.instance.signOut(); // ✅ for your AuthGate
+          },
+          child: const Text("Logout"),
+        ),
+      ],
+    ),
+  );
 }
 
 // --- HELPER WIDGET (Unchanged) ---
@@ -154,7 +191,9 @@ class ProfileMenuButton extends StatelessWidget {
         style: TextButton.styleFrom(
           foregroundColor: textColor ?? const Color(0xFF4A344D),
           padding: const EdgeInsets.all(20),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
           backgroundColor: const Color(0xFFF5F6F9),
         ),
         onPressed: press,
@@ -166,9 +205,9 @@ class ProfileMenuButton extends StatelessWidget {
               child: Text(
                 text,
                 style: TextStyle(
-                    color: textColor ?? Colors.black87,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600
+                  color: textColor ?? Colors.black87,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
