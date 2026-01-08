@@ -14,7 +14,7 @@ class CartScreen extends StatelessWidget {
     final uid = user?.uid;
 
     final cartQuery = FirebaseFirestore.instance
-        .collection('product cart') // must match your Firestore collection name
+        .collection('product cart')
         .where('uid', isEqualTo: uid);
 
     return Scaffold(
@@ -110,7 +110,6 @@ class CartScreen extends StatelessWidget {
                               ),
                             ),
 
-                            // Optional: Remove item button
                             IconButton(
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () async {
