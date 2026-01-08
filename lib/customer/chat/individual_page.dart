@@ -20,7 +20,7 @@ class individualChat extends StatefulWidget {
 
 class _individualChatState extends State<individualChat> {
   static const String _googleAiApiKey =
-      "AIzaSyB0DDzOPt1m2N70-L4pZU_NwOLQSfXrP10";
+      "AIzaSyDM8iRsosBneH-0LKloDARCSL4pMXREcHs";
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +110,6 @@ class _individualChatState extends State<individualChat> {
     );
   }
 
-  // ✅ FIXED: correct model + role + better error messages
   Future<String> _translateWithGoogleAI(String text) async {
     final uri = Uri.parse(
       "https://generativelanguage.googleapis.com/v1beta/models/"

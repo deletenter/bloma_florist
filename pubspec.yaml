@@ -39,6 +39,7 @@ dependencies:
   flutter_paypal_payment_checkout_v2: ^2.1.0
   dartz: ^0.10.1
   http: ^1.6.0
+  google_mlkit_translation: ^0.11.0
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
