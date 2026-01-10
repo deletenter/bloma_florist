@@ -9,14 +9,15 @@ class HomeScreen extends StatelessWidget {
   static String routeName = "/home";
 
   const HomeScreen({super.key});
+
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: 16),
           child: Column(
-            children: [
+            children: const [
               HomeHeader(),
               DiscountBanner(),
               Categories(),

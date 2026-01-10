@@ -16,7 +16,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
   final List<Map<String, String>> _messages = [];
   bool _isTyping = false;
 
-  static const String _apiKey = "AIzaSyAA8OOMLE_unc4v4bdBSzo9QnJlc-DiSTc";
+  static const String _apiKey = "AIzaSyB0DDzOPt1m2N70-L4pZU_NwOLQSfXrP10";
 
   Future<String> _sendToGemini(String userMessage) async {
     final url = Uri.parse(

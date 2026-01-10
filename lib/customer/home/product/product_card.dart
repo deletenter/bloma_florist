@@ -1,6 +1,7 @@
 import 'package:bloma_florist/customer/home/product/product.dart';
 import 'package:flutter/material.dart';
 import 'package:bloma_florist/customer/home/product/product_details.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ProductCard extends StatefulWidget {
   final Products product;
@@ -31,6 +32,8 @@ class _ProductCardState extends State<ProductCard> {
 
   @override
   Widget build(BuildContext context) {
+    final productQuery = FirebaseFirestore.instance.collection('products');
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
