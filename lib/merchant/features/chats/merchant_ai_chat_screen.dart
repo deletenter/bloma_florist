@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:bloma_florist/api_keys.dart';
 import 'package:http/http.dart' as http;
 
 class AIChatScreen extends StatefulWidget {
@@ -15,9 +16,6 @@ class _AIChatScreenState extends State<AIChatScreen> {
   final List<Map<String, String>> _messages = [];
   bool _isTyping = false;
 
-  // WARNING: In a real production app, never store API keys here.
-  // For a student project, this is acceptable.
-  static const String _apiKey = "AIzaSyAppuAz8jH8p3O5J3C-1vS5cwjRr9MtIFg";
 
   Future<String> _sendToGemini(String userMessage) async {
     // 1. Define the Rules (System Prompt)
@@ -32,8 +30,9 @@ class _AIChatScreenState extends State<AIChatScreen> {
 
     final url = Uri.parse(
       "https://generativelanguage.googleapis.com/v1beta/models/"
-          "gemini-2.5-flash:generateContent?key=$_apiKey",
+          "gemini-2.5-flash:generateContent?key=$googleApiKey",
     );
+
 
     try {
       final response = await http.post(
