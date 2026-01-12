@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // <--- 1. NEW IMPORT
 import 'package:bloma_florist/data/product_model.dart';
 import 'package:bloma_florist/data/order_model.dart';
 
@@ -9,9 +10,17 @@ class DatabaseService {
   CollectionReference get _productsRef => _db.collection('products');
   CollectionReference get _ordersRef => _db.collection('orders');
 
-  // --- INVENTORY READ (Stream) ---
+  // --- INVENTORY READ (Filtered) ---
   Stream<List<Product>> getInventoryStream() {
-    return _productsRef.snapshots().map((snapshot) {
+    // 1. Get Current Merchant
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return Stream.value([]); // Return empty if logged out
+
+    // 2. Query ONLY their products
+    return _productsRef
+        .where('merchantId', isEqualTo: user.uid) // <--- THE PRIVACY FIX
+        .snapshots()
+        .map((snapshot) {
       return snapshot.docs.map((doc) {
         return Product.fromFirestore(
           doc.data() as Map<String, dynamic>,
@@ -33,27 +42,31 @@ class DatabaseService {
     await _productsRef.doc(product.id).update(product.toFirestore());
   }
 
-  // 3. Toggle Availability (For Inventory Switch) <--- THIS WAS MISSING
-  Future<void> updateProductAvailability(String id, bool isAvailable) async {
-    await _productsRef.doc(id).update({
-      'isAvailable': isAvailable,
-    });
-  }
-
-  // 4. Delete Product
+  // 3. Delete Product
   Future<void> deleteProduct(String productId) async {
     await _productsRef.doc(productId).delete();
   }
 
-  // --- ORDER METHODS ---
+  // (Optional: You can delete updateProductAvailability if you use 'stock' now)
+
+  // --- ORDER METHODS (Filtered) ---
   Stream<List<OrderModel>> getOrdersStream() {
-    return _ordersRef.snapshots().map((snapshot) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return Stream.value([]);
+
+    return _ordersRef
+        .where('merchantId', isEqualTo: user.uid) // <--- ALSO FIXED FOR ORDERS
+        .orderBy('createdAt', descending: true)   // Ensure you have the Index for this!
+        .snapshots()
+        .map((snapshot) {
       return snapshot.docs.map((doc) {
         final data = doc.data() as Map<String, dynamic>;
+
+        // Safety check for OrderModel mapping
         return OrderModel(
           orderId: doc.id,
           customerName: data['customerName'] ?? 'Unknown',
-          items: List<String>.from(data['items'] ?? []),
+          items: data['items'] is List ? List<String>.from(data['items']) : [],
           totalAmount: (data['totalAmount'] ?? 0.0).toDouble(),
           status: OrderStatus.values.firstWhere(
                 (e) => e.name == data['status'],
