@@ -1,11 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'add_product_screen.dart';
 import 'package:flutter/foundation.dart'; // Required for 'kIsWeb'
 import 'package:bloma_florist/data/product_model.dart';
-import 'package:bloma_florist/services/database_service.dart'; // Import your service
-
+import 'package:bloma_florist/services/database_service.dart';
+import 'add_product_screen.dart';
 
 class ProductListScreen extends StatefulWidget {
   const ProductListScreen({super.key});
@@ -15,7 +14,7 @@ class ProductListScreen extends StatefulWidget {
 }
 
 class _ProductListScreenState extends State<ProductListScreen> {
-  final DatabaseService _dbService = DatabaseService(); // Init Service
+  final DatabaseService _dbService = DatabaseService();
 
   // --- SEARCH & FILTER STATE ---
   final TextEditingController _searchController = TextEditingController();
@@ -24,7 +23,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
   String _activeCategory = 'All';
 
   // --- FILTER LOGIC ---
-  // We now filter the list *after* receiving it from the stream
   List<Product> _applyFilters(List<Product> allProducts) {
     List<Product> list = allProducts;
 
@@ -58,7 +56,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
             TextButton(
               onPressed: () async {
                 Navigator.pop(context);
-                // Call Firebase Delete
                 await _dbService.deleteProduct(product.id);
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -84,6 +81,38 @@ class _ProductListScreenState extends State<ProductListScreen> {
     );
   }
 
+  // --- HELPER: ROBUST IMAGE LOADER ---
+  Widget _buildImage(String path) {
+    if (path.isEmpty) {
+      return const Center(child: Icon(Icons.image, size: 40, color: Colors.grey));
+    }
+    if (path.startsWith('data:')) {
+      // 1. Base64 (Stored in Firestore)
+      try {
+        String cleanBase64 = path.split(',').last;
+        return Image.memory(
+          base64Decode(cleanBase64),
+          fit: BoxFit.cover,
+          errorBuilder: (_,__,___) => const Icon(Icons.broken_image, color: Colors.grey),
+        );
+      } catch (e) {
+        return const Icon(Icons.broken_image, color: Colors.grey);
+      }
+    } else if (path.startsWith('http')) {
+      // 2. Network URL (Firebase Storage)
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (_,__,___) => const Icon(Icons.broken_image, color: Colors.grey),
+      );
+    } else {
+      // 3. Local File (Testing)
+      return kIsWeb
+          ? Image.network(path, fit: BoxFit.cover)
+          : Image.file(File(path), fit: BoxFit.cover);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -93,7 +122,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
           icon: const Icon(Icons.arrow_back, color: Color(0xFF4A344D)),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("Products", style: TextStyle(color: Colors.black)),
+        title: const Text("My Inventory", style: TextStyle(color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
       ),
@@ -148,10 +177,10 @@ class _ProductListScreenState extends State<ProductListScreen> {
             ),
           ),
 
-          // --- STREAM BUILDER (REAL TIME DATA) ---
+          // --- STREAM BUILDER ---
           Expanded(
             child: StreamBuilder<List<Product>>(
-              stream: _dbService.getInventoryStream(),
+              stream: _dbService.getInventoryStream(), // Must filter by merchantId in Service!
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return const Center(child: Text("Error loading products"));
@@ -160,9 +189,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                   return const Center(child: CircularProgressIndicator(color: Color(0xFF4A344D)));
                 }
 
-                // Get data from Firebase
                 final allProducts = snapshot.data ?? [];
-                // Apply our local filters (Search + Category)
                 final filteredProducts = _applyFilters(allProducts);
 
                 if (filteredProducts.isEmpty) {
@@ -210,7 +237,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.search_off, size: 80, color: Colors.grey[300]),
+          Icon(Icons.inventory_2_outlined, size: 80, color: Colors.grey[300]),
           const SizedBox(height: 16),
           const Text("No products found", style: TextStyle(fontSize: 18, color: Colors.grey)),
         ],
@@ -218,61 +245,44 @@ class _ProductListScreenState extends State<ProductListScreen> {
     );
   }
 
-  // Helper to decide how to show the image
-  Widget _buildImage(String path) {
-    if (path.startsWith('data:')) {
-      // 1. It is a Base64 String (New way)
-      try {
-        String cleanBase64 = path.split(',').last;
-        return Image.memory(
-          base64Decode(cleanBase64),
-          fit: BoxFit.cover,
-          errorBuilder: (_,__,___) => const Icon(Icons.broken_image, color: Colors.grey),
-        );
-      } catch (e) {
-        return const Icon(Icons.broken_image, color: Colors.grey);
-      }
-    } else if (path.startsWith('http')) {
-      // 2. It is a Network URL (Old way / Backup)
-      return Image.network(
-        path,
-        fit: BoxFit.cover,
-        errorBuilder: (_,__,___) => const Icon(Icons.broken_image, color: Colors.grey),
-      );
-    } else {
-      // 3. It is a Local File (Testing on Simulator)
-      return kIsWeb
-          ? Image.network(path, fit: BoxFit.cover) // Web fallback
-          : Image.file(File(path), fit: BoxFit.cover);
-    }
-  }
-
   Widget _buildProductCard(Product product) {
+    bool isOutOfStock = product.stock <= 0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Stack(
             children: [
+              // 1. Product Image
               Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: Colors.grey[100],
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: product.imagePath != null && product.imagePath!.isNotEmpty
-                    ? ClipRRect(
+                child: ClipRRect(
                   borderRadius: BorderRadius.circular(15),
-                  // NOTE: If you haven't set up Firebase Storage yet,
-                  // images from other devices won't load.
-                  child: kIsWeb
-                      ? Image.network(product.imagePath!, fit: BoxFit.cover,
-                      errorBuilder: (_,__,___) => const Icon(Icons.broken_image))
-                      : Image.file(File(product.imagePath!), fit: BoxFit.cover,
-                      errorBuilder: (_,__,___) => const Icon(Icons.broken_image)),
-                )
-                    : const Center(child: Icon(Icons.image, size: 50, color: Colors.grey)),
+                  child: _buildImage(product.imagePath),
+                ),
               ),
+
+              // 2. Sold Out Overlay
+              if (isOutOfStock)
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: const Center(
+                    child: Text(
+                      "SOLD OUT",
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+
+              // 3. Delete Button
               Positioned(
                 top: 5,
                 right: 5,
@@ -289,10 +299,33 @@ class _ProductListScreenState extends State<ProductListScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(product.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        Text("RM${product.price.toStringAsFixed(2)}",
-            style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+
+        // Product Name
+        Text(
+            product.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.bold)
+        ),
+
+        // Price and Stock
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              "RM${product.price.toStringAsFixed(2)}",
+              style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold),
+            ),
+            Text(
+              "Qty: ${product.stock}",
+              style: TextStyle(
+                fontSize: 12,
+                color: isOutOfStock ? Colors.red : Colors.grey[600],
+                fontWeight: isOutOfStock ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

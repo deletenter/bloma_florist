@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'my_account_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-// Note: Removed dart:io, foundation, and image_helper imports as they are no longer needed.
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});

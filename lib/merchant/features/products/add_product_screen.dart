@@ -2,6 +2,7 @@ import 'dart:convert'; // Required for Base64
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'; // For kIsWeb
+import 'package:firebase_auth/firebase_auth.dart'; // <--- 1. NEW IMPORT
 import 'package:bloma_florist/merchant/features/image_helper.dart';
 import 'package:bloma_florist/data/product_model.dart';
 import 'package:bloma_florist/services/database_service.dart';
@@ -18,6 +19,9 @@ class _AddProductScreenState extends State<AddProductScreen> {
   final DatabaseService _dbService = DatabaseService();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _priceController = TextEditingController();
+  final TextEditingController _descController = TextEditingController(); // <--- 2. NEW
+  final TextEditingController _stockController = TextEditingController(); // <--- 2. NEW
+
   final ImageHelper _imageHelper = ImageHelper();
 
   final List<String> _categories = ['Bouquet', 'Gift Box', 'Single Flower', 'Custom'];
@@ -31,6 +35,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
     if (widget.existingProduct != null) {
       _nameController.text = widget.existingProduct!.name;
       _priceController.text = widget.existingProduct!.price.toString();
+      _descController.text = widget.existingProduct!.description; // Load desc
+      _stockController.text = widget.existingProduct!.stock.toString(); // Load stock
       _selectedCategory = widget.existingProduct!.category;
       _selectedImagePath = widget.existingProduct!.imagePath;
     }
@@ -43,47 +49,68 @@ class _AddProductScreenState extends State<AddProductScreen> {
     }
   }
 
-  // --- HELPER: Convert Image to Text (Base64) ---
   Future<String?> _convertImageToBase64(String path) async {
     try {
       final bytes = await File(path).readAsBytes();
       String base64String = base64Encode(bytes);
-      // Header is required for the image to display correctly later
       return 'data:image/jpeg;base64,$base64String';
     } catch (e) {
-      print("Error converting image: $e");
+      debugPrint("Error converting image: $e");
       return null;
     }
   }
 
   Future<void> _handlePublish() async {
-    if (_nameController.text.isEmpty || _priceController.text.isEmpty || _selectedCategory == null) {
+    // 1. Validation
+    if (_nameController.text.isEmpty ||
+        _priceController.text.isEmpty ||
+        _stockController.text.isEmpty ||
+        _selectedCategory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill in all fields")),
+        const SnackBar(content: Text("Please fill in all required fields")),
       );
       return;
     }
 
+    // 2. Get Merchant ID
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
     setState(() => _isLoading = true);
 
     try {
-      // 1. Determine Image String
-      String? finalImageString = widget.existingProduct?.imagePath;
+      // --- IMAGE LOGIC FIX STARTS HERE ---
+      String finalImageString = widget.existingProduct?.imagePath ?? '';
 
-      // If user picked a NEW image (local file), convert it to Base64
-      if (_selectedImagePath != null && !_selectedImagePath!.startsWith('data:')) {
-        finalImageString = await _convertImageToBase64(_selectedImagePath!);
+      // Check if user selected a NEW image
+      if (_selectedImagePath != null) {
+        bool isUrl = _selectedImagePath!.startsWith('http');
+        bool isBase64 = _selectedImagePath!.startsWith('data:');
+
+        // Only convert if it is NOT a URL and NOT Base64 (meaning it's a local file)
+        if (!isUrl && !isBase64) {
+          final converted = await _convertImageToBase64(_selectedImagePath!);
+          if (converted != null) {
+            finalImageString = converted;
+          }
+        } else {
+          // If it's already a URL or Base64, just keep it
+          finalImageString = _selectedImagePath!;
+        }
       }
+      // --- IMAGE LOGIC FIX ENDS HERE ---
 
       final newProduct = Product(
         id: widget.existingProduct?.id ?? '',
+        merchantId: user.uid,
         name: _nameController.text,
         price: double.tryParse(_priceController.text) ?? 0.0,
         category: _selectedCategory!,
-        imagePath: finalImageString, // Save the huge text string
+        description: _descController.text,
+        stock: int.tryParse(_stockController.text) ?? 0,
+        imagePath: finalImageString,
       );
 
-      // 2. Save to Database
       if (widget.existingProduct == null) {
         await _dbService.addProduct(newProduct);
       } else {
@@ -101,24 +128,38 @@ class _AddProductScreenState extends State<AddProductScreen> {
     }
   }
 
-  // --- SAFE IMAGE DISPLAY ---
   Widget _buildDisplayImage() {
-    if (_selectedImagePath == null) {
+    if (_selectedImagePath == null || _selectedImagePath!.isEmpty) {
       return const Icon(Icons.add_a_photo, size: 40, color: Colors.grey);
     }
+
+    // 1. Handle Base64 (Existing Image stored as text)
     if (_selectedImagePath!.startsWith('data:')) {
-      // It is Base64 (Existing Product)
       return Image.memory(
         base64Decode(_selectedImagePath!.split(',').last),
         fit: BoxFit.cover,
-        errorBuilder: (_,__,___) => const Icon(Icons.broken_image),
+        errorBuilder: (_,_,_) => const Icon(Icons.broken_image),
       );
     }
-    // It is Local File (New Selection)
+
+    // 2. Handle URL (Existing Image stored as link - THIS WAS MISSING)
+    if (_selectedImagePath!.startsWith('http')) {
+      return Image.network(
+        _selectedImagePath!,
+        fit: BoxFit.cover,
+        errorBuilder: (_,_,_) => const Icon(Icons.broken_image),
+      );
+    }
+
+    // 3. Handle Local File (New Image selected from Gallery)
     if (kIsWeb) {
       return Image.network(_selectedImagePath!, fit: BoxFit.cover);
     } else {
-      return Image.file(File(_selectedImagePath!), fit: BoxFit.cover);
+      return Image.file(
+        File(_selectedImagePath!),
+        fit: BoxFit.cover,
+        errorBuilder: (_,_,_) => const Icon(Icons.broken_image),
+      );
     }
   }
 
@@ -137,6 +178,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
         padding: const EdgeInsets.all(20.0),
         child: Column(
           children: [
+            // Image Picker
             GestureDetector(
               onTap: _pickImage,
               child: Container(
@@ -155,21 +197,50 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ),
             const SizedBox(height: 10),
             const Text("Tap to add photo", style: TextStyle(color: Colors.grey, fontSize: 12)),
+
             const SizedBox(height: 20),
             TextField(controller: _nameController, decoration: const InputDecoration(labelText: "Product Name")),
+
             const SizedBox(height: 15),
             DropdownButtonFormField<String>(
               decoration: const InputDecoration(labelText: "Select Category", border: OutlineInputBorder()),
-              value: _selectedCategory,
+              initialValue: _selectedCategory,
               items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
               onChanged: (val) => setState(() => _selectedCategory = val),
             ),
+
+            const SizedBox(height: 15),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _priceController,
+                    decoration: const InputDecoration(labelText: "Price (RM)"),
+                    keyboardType: TextInputType.numberWithOptions(decimal: true),
+                  ),
+                ),
+                const SizedBox(width: 15),
+                Expanded(
+                  child: TextField(
+                    controller: _stockController,
+                    decoration: const InputDecoration(labelText: "Stock Qty"),
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+              ],
+            ),
+
             const SizedBox(height: 15),
             TextField(
-              controller: _priceController,
-              decoration: const InputDecoration(labelText: "Price (RM)"),
-              keyboardType: TextInputType.numberWithOptions(decimal: true),
+              controller: _descController,
+              decoration: const InputDecoration(
+                labelText: "Description (Optional)",
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
+              ),
+              maxLines: 3,
             ),
+
             const SizedBox(height: 30),
             SizedBox(
               width: double.infinity,

@@ -1,44 +1,52 @@
 class Product {
   final String id;
+  final String merchantId; // <--- MANDATORY: Links product to seller
   final String name;
   final String category;
+  final String description; // <--- NEW: Product details
   final double price;
-  final String? imagePath;
-  bool isAvailable; // Not final, so we can toggle it locally if needed
+  final String imagePath;
+  int stock; // <--- NEW: Replaces isAvailable (0 = out of stock)
 
   Product({
     required this.id,
+    required this.merchantId, // Add to constructor
     required this.name,
     required this.category,
+    required this.description,
     required this.price,
-    this.imagePath,
-    this.isAvailable = true,
+    required this.imagePath,
+    required this.stock,
   });
 
-  // --- For The Firebase ---
-
-  // 1. Convert Firebase Document to a Product Object
+  // 1. Convert Firebase Document to Product Object
   factory Product.fromFirestore(Map<String, dynamic> data, String documentId) {
     return Product(
       id: documentId,
+      // CRITICAL: Read merchantId. Default to 'unknown' to prevent crashes on old data.
+      merchantId: data['merchantId'] ?? 'unknown',
       name: data['name'] ?? 'No Name',
       category: data['category'] ?? 'Uncategorized',
+      description: data['description'] ?? '',
       price: (data['price'] ?? 0.0).toDouble(),
       imagePath: data['imageUrl'] ?? '',
-      // --- THE FIX IS HERE ---
-      // We must read the value from Firebase. If it's missing, default to true.
-      isAvailable: data['isAvailable'] ?? true,
+      stock: (data['stock'] ?? 0).toInt(),
     );
   }
 
-  // 2. Convert Product Object back to a Map to save to Firebase
+  // 2. Convert Product Object to Map for Firebase
   Map<String, dynamic> toFirestore() {
     return {
+      'merchantId': merchantId, // <--- Save this so we know who owns it!
       'name': name,
       'category': category,
+      'description': description,
       'price': price,
       'imageUrl': imagePath,
-      'isAvailable': isAvailable, // Ensure we save this too
+      'stock': stock,
     };
   }
+
+  // Helper: Logic to check if product is purchasable
+  bool get isAvailable => stock > 0;
 }
