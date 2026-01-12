@@ -20,26 +20,47 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _loadMockMessages();
   }
 
-  // 1. Mock Data Loading
+// 1. Mock Data Loading
   void _loadMockMessages() {
     if (widget.customerName == "Bob") {
+      // --- BOB (Malay Context) ---
       _messages = [
         Message(text: "Helo, adakah kedai anda buka hari ini?", isMe: false),
         Message(text: "Ya, kami buka sehingga pukul 6 petang.", isMe: true),
         Message(text: "Bila order saya akan sampai?", isMe: false),
       ];
-    } else if (widget.customerName == "David") {
+    }
+    else if (widget.customerName == "David") {
+      // --- DAVID (Chinese Pinyin Context) ---
       _messages = [
         Message(text: "Ni hao, wo xiang wen...", isMe: false),
         Message(text: "Hi David, how can I help?", isMe: true),
         Message(text: "Zhe ge hua duo shao qian?", isMe: false),
       ];
-    } else {
+    }
+    else if (widget.customerName == "Alice") {
+      // --- ALICE (Spanish Context) ---
       _messages = [
-        Message(text: "Hola, ¡me encantan tus ramos! ¿Podrías ver más fotos de referencia de ramos para hombre?", isMe: false),
+        Message(text: "Hola, ¡me encantan tus ramos! ¿Podrías ver más fotos?", isMe: false),
         Message(text: "Thank you! What flowers do you prefer?", isMe: true),
-        Message(text: "El de girasol. ¿Puedes entregarlo mañana a las 5 p. m.?", isMe: false),
+        Message(text: "El de girasol. ¿Puedes entregarlo mañana?", isMe: false),
         Message(text: "Sure thing!", isMe: true),
+      ];
+    }
+    else if (widget.customerName == "Catherine") {
+      // --- CATHERINE (English Delivery Context) ---
+      _messages = [
+        Message(text: "Hi, I just placed an order for the Rose Box.", isMe: false),
+        Message(text: "Hello Catherine! Yes, we received it.", isMe: true),
+        Message(text: "Is it out for delivery yet?", isMe: false),
+        Message(text: "Yes, the rider just picked it up.", isMe: true),
+        Message(text: "Thanks for the quick delivery!", isMe: false),
+      ];
+    }
+    else {
+      // --- DEFAULT / NEW USERS ---
+      _messages = [
+        Message(text: "Hi! Is this item available?", isMe: false),
       ];
     }
   }

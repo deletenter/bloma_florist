@@ -21,7 +21,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
   Future<String> _sendToGemini(String userMessage) async {
     final url = Uri.parse(
       "https://generativelanguage.googleapis.com/v1beta/models/"
-      "gemini-2.0-flash:generateContent?key=$_apiKey",
+      "gemini-2.5-flash:generateContent?key=$_apiKey",
     );
 
     final response = await http.post(
