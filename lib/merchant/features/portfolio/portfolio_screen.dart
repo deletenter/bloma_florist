@@ -18,7 +18,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       "category": "Wedding",
       "description": "Crafting timeless bouquets that celebrate your love story.",
       "images": [
-        "assets/images/wedding1.jpg", // Make sure these names match your files!
+        "assets/images/wedding1.jpg",
         "assets/images/wedding2.jpg",
         "assets/images/wedding3.jpg",
         "assets/images/wedding4.jpg",
