@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart'; // Add Google Fonts
 import 'package:bloma_florist/api_keys.dart';
 import 'package:http/http.dart' as http;
 
@@ -16,23 +17,23 @@ class _AIChatScreenState extends State<AIChatScreen> {
   final List<Map<String, String>> _messages = [];
   bool _isTyping = false;
 
+  // Theme Constants
+  final Color brandColor = const Color(0xFF4A344D);
+  final Color bgColor = const Color(0xFFFDFBF7);
 
   Future<String> _sendToGemini(String userMessage) async {
-    // 1. Define the Rules (System Prompt)
     const String systemInstruction =
         "You are a helpful assistant for a florist merchant. "
         "Keep your answers short, direct, and professional. "
         "Do not use fluff or excessive polite filler. "
         "Focus on marketing, sales, and inventory advice.";
 
-    // 2. Combine Rules + User Question
     final String fullPrompt = "$systemInstruction\n\nUser Question: $userMessage";
 
     final url = Uri.parse(
       "https://generativelanguage.googleapis.com/v1beta/models/"
           "gemini-2.5-flash:generateContent?key=$googleApiKey",
     );
-
 
     try {
       final response = await http.post(
@@ -41,7 +42,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
         body: jsonEncode({
           "contents": [
             {
-              "parts": [{"text": fullPrompt}], // <--- Send the combined prompt
+              "parts": [{"text": fullPrompt}],
             },
           ],
         }),
@@ -72,7 +73,6 @@ class _AIChatScreenState extends State<AIChatScreen> {
     _controller.clear();
     _scrollToBottom();
 
-    // Call the API
     final reply = await _sendToGemini(text);
 
     if (!mounted) return;
@@ -96,7 +96,6 @@ class _AIChatScreenState extends State<AIChatScreen> {
     });
   }
 
-  // --- UI WIDGETS ---
   Widget _typingIndicator() {
     return Padding(
       padding: const EdgeInsets.only(left: 16, bottom: 8),
@@ -119,18 +118,20 @@ class _AIChatScreenState extends State<AIChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white, // Match your clean look
+      backgroundColor: bgColor, // THEMED BACKGROUND
       appBar: AppBar(
         title: Row(
-          children: const [
-            Icon(Icons.auto_awesome, color: Colors.white, size: 20),
-            SizedBox(width: 10),
-            Text("Merchant Assistant", style: TextStyle(fontWeight: FontWeight.bold)),
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.auto_awesome, color: brandColor, size: 20),
+            const SizedBox(width: 10),
+            Text("Merchant Assistant", style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold, color: brandColor)),
           ],
         ),
-        backgroundColor: const Color(0xFF4A344D), // Your Brand Color
-        foregroundColor: Colors.white,
+        backgroundColor: bgColor,
+        iconTheme: IconThemeData(color: brandColor),
         elevation: 0,
+        centerTitle: true,
       ),
       body: Column(
         children: [
@@ -140,7 +141,6 @@ class _AIChatScreenState extends State<AIChatScreen> {
               padding: const EdgeInsets.all(16),
               itemCount: _messages.length + (_isTyping ? 1 : 0),
               itemBuilder: (context, index) {
-                // Show typing indicator at the bottom
                 if (_isTyping && index == _messages.length) {
                   return _typingIndicator();
                 }
@@ -155,20 +155,23 @@ class _AIChatScreenState extends State<AIChatScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     constraints: const BoxConstraints(maxWidth: 280),
                     decoration: BoxDecoration(
-                      // YOUR BRANDING: Purple for User, Grey for Bot
-                      color: isUser ? const Color(0xFF4A344D) : Colors.grey[200],
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(16),
-                        topRight: const Radius.circular(16),
-                        bottomLeft: isUser ? const Radius.circular(16) : Radius.zero,
-                        bottomRight: isUser ? Radius.zero : const Radius.circular(16),
-                      ),
+                        color: isUser ? brandColor : Colors.white, // User: Purple, Bot: White
+                        borderRadius: BorderRadius.only(
+                          topLeft: const Radius.circular(16),
+                          topRight: const Radius.circular(16),
+                          bottomLeft: isUser ? const Radius.circular(16) : Radius.zero,
+                          bottomRight: isUser ? Radius.zero : const Radius.circular(16),
+                        ),
+                        boxShadow: [
+                          if (!isUser) BoxShadow(color: Colors.grey.withOpacity(0.05), blurRadius: 5, offset: const Offset(0, 2))
+                        ]
                     ),
                     child: Text(
                       msg["text"] ?? "",
-                      style: TextStyle(
+                      style: GoogleFonts.lato(
                         color: isUser ? Colors.white : Colors.black87,
                         fontSize: 15,
+                        height: 1.4,
                       ),
                     ),
                   ),
@@ -177,23 +180,19 @@ class _AIChatScreenState extends State<AIChatScreen> {
             ),
           ),
 
-          // Input Area
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, -5))
-              ],
-            ),
+            color: Colors.white,
             child: Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _controller,
                     onSubmitted: (_) => _sendMessage(),
+                    style: GoogleFonts.lato(),
                     decoration: InputDecoration(
                       hintText: "Ask for marketing tips...",
+                      hintStyle: GoogleFonts.lato(color: Colors.grey),
                       filled: true,
                       fillColor: Colors.grey[100],
                       border: OutlineInputBorder(
@@ -206,7 +205,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
                 ),
                 const SizedBox(width: 10),
                 CircleAvatar(
-                  backgroundColor: const Color(0xFF4A344D), // Brand Color
+                  backgroundColor: brandColor,
                   child: IconButton(
                     icon: const Icon(Icons.send, color: Colors.white, size: 20),
                     onPressed: _sendMessage,
@@ -221,7 +220,6 @@ class _AIChatScreenState extends State<AIChatScreen> {
   }
 }
 
-// --- KEEPING HER ANIMATION LOGIC (IT'S GOOD) ---
 class AnimatedDots extends StatefulWidget {
   const AnimatedDots({super.key});
 

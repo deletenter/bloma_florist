@@ -1,5 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // <--- NEW IMPORT
+import 'package:cloud_firestore/cloud_firestore.dart'; // <--- NEW IMPORT
+import 'package:bloma_florist/merchant/features/image_helper.dart';
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({super.key});
@@ -10,9 +14,12 @@ class PortfolioScreen extends StatefulWidget {
 
 class _PortfolioScreenState extends State<PortfolioScreen> {
   String _selectedFilter = "All Projects";
+  final ImageHelper _imageHelper = ImageHelper();
 
-  // 1. YOUR STATIC ASSET DATA
-  // Note: 'images' now contains just the filenames, not full URLs.
+  // --- 1. NEW: Variable to store shop name ---
+  String _shopName = "";
+
+  // 2. DATA STRUCTURE
   final List<Map<String, dynamic>> _portfolioSections = [
     {
       "category": "Wedding",
@@ -22,7 +29,6 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         "assets/images/wedding2.jpg",
         "assets/images/wedding3.jpg",
         "assets/images/wedding4.jpg",
-
       ]
     },
     {
@@ -42,21 +48,74 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     },
   ];
 
-  // A "Fake" function to simulate adding a photo for the demo
-  void _simulateAddPhoto() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Demo Mode: Photo added temporarily!")),
+  @override
+  void initState() {
+    super.initState();
+    // --- 3. NEW: Fetch the name when screen loads ---
+    _fetchShopName();
+  }
+
+  // --- 4. NEW: Logic to get name from Firestore ---
+  Future<void> _fetchShopName() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      if (doc.exists && mounted) {
+        final data = doc.data();
+        setState(() {
+          // Priority: Shop Name -> Owner Name -> Empty
+          _shopName = data?['shop_name'] ?? data?['owner_name'] ?? "";
+        });
+      }
+    } catch (e) {
+      debugPrint("Error fetching shop name: $e");
+    }
+  }
+
+  Future<void> _pickAndAddPhoto() async {
+    final String? path = await _imageHelper.pickImageFromGallery();
+    if (path == null) return;
+
+    if (!mounted) return;
+    String? chosenCategory = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text("Select Category", style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        children: _portfolioSections.map((section) {
+          return SimpleDialogOption(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+            onPressed: () => Navigator.pop(ctx, section['category']),
+            child: Text(section['category'], style: GoogleFonts.lato(fontSize: 16)),
+          );
+        }).toList(),
+      ),
     );
-    setState(() {
-      // Just duplicating an existing asset to show the UI updates
-      (_portfolioSections[0]['images'] as List).add("assets/images/wedding1.jpg");
-    });
+
+    if (chosenCategory != null) {
+      setState(() {
+        final section = _portfolioSections.firstWhere((s) => s['category'] == chosenCategory);
+        (section['images'] as List).insert(0, path);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Photo added to $chosenCategory!", style: GoogleFonts.lato()),
+          backgroundColor: const Color(0xFF4A344D),
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Collect unique categories for the filter bubbles
     final List<String> filters = ["All Projects", ..._portfolioSections.map((e) => e['category'] as String).toSet()];
+
+    // --- 5. UPDATED: Dynamic Title ---
+    String titleText = _shopName.isNotEmpty ? "$_shopName Portfolio" : "My Portfolio";
 
     return Scaffold(
       backgroundColor: const Color(0xFFFDFBF7),
@@ -65,7 +124,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         elevation: 0,
         centerTitle: true,
         title: Text(
-          "Florist Portfolio",
+          titleText, // <--- Using the dynamic variable here
           style: GoogleFonts.playfairDisplay(
             color: const Color(0xFF4A344D),
             fontWeight: FontWeight.bold,
@@ -74,10 +133,10 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _simulateAddPhoto,
+        onPressed: _pickAndAddPhoto,
         backgroundColor: const Color(0xFF4A344D),
         icon: const Icon(Icons.add_a_photo, color: Colors.white),
-        label: const Text("Add Photo", style: TextStyle(color: Colors.white)),
+        label: Text("Add Photo", style: GoogleFonts.lato(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -103,7 +162,6 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               itemBuilder: (context, index) {
                 final section = _portfolioSections[index];
 
-                // Filtering Logic
                 if (_selectedFilter != "All Projects" && section['category'] != _selectedFilter) {
                   return const SizedBox.shrink();
                 }
@@ -132,7 +190,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         ),
         child: Text(
           label,
-          style: TextStyle(
+          style: GoogleFonts.lato(
             color: isSelected ? Colors.white : Colors.grey[600],
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
           ),
@@ -160,6 +218,15 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               scrollDirection: Axis.horizontal,
               itemCount: images.length,
               itemBuilder: (context, index) {
+                final String imagePath = images[index];
+
+                ImageProvider imgProvider;
+                if (imagePath.startsWith('assets/')) {
+                  imgProvider = AssetImage(imagePath);
+                } else {
+                  imgProvider = FileImage(File(imagePath));
+                }
+
                 return Container(
                   width: 160,
                   margin: const EdgeInsets.only(right: 10),
@@ -167,8 +234,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                     borderRadius: BorderRadius.circular(15),
                     color: Colors.grey[200],
                     image: DecorationImage(
-                      // HERE IS THE CHANGE: AssetImage instead of NetworkImage
-                      image: AssetImage(images[index]),
+                      image: imgProvider,
                       fit: BoxFit.cover,
                     ),
                     boxShadow: [

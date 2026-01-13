@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart'; // Add Google Fonts
 import 'merchant_ai_chat_screen.dart';
-import 'chat_detail_screen.dart'; // <--- 1. ADD THIS IMPORT
+import 'chat_detail_screen.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -10,8 +11,10 @@ class ChatListScreen extends StatefulWidget {
 }
 
 class _ChatListScreenState extends State<ChatListScreen> {
-  // This is the "Dummy Data" causing the repeated/fake names
-  // Later, we will replace this with a Database Stream.
+  // Theme Constants
+  final Color brandColor = const Color(0xFF4A344D);
+  final Color bgColor = const Color(0xFFFDFBF7);
+
   final List<Map<String, String>> _chats = [
     {
       'name': 'Alice',
@@ -46,18 +49,18 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bgColor, // THEMED BACKGROUND
       appBar: AppBar(
-        title: const Text(
+        title: Text(
             "Messages",
-            style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)
+            style: GoogleFonts.playfairDisplay(color: brandColor, fontWeight: FontWeight.bold, fontSize: 22)
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: bgColor,
         elevation: 0,
         automaticallyImplyLeading: false,
         actions: [
           IconButton(
-            icon: const Icon(Icons.search, color: Colors.black),
+            icon: Icon(Icons.search, color: brandColor),
             onPressed: () {},
           ),
         ],
@@ -70,15 +73,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
             MaterialPageRoute(builder: (context) => const AIChatScreen()),
           );
         },
-        backgroundColor: const Color(0xFF4A344D),
+        backgroundColor: brandColor,
         icon: const Icon(Icons.auto_awesome, color: Colors.white),
-        label: const Text("AI Assist", style: TextStyle(color: Colors.white)),
+        label: Text("AI Assist", style: GoogleFonts.lato(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
 
       body: ListView.separated(
         padding: const EdgeInsets.symmetric(vertical: 10),
         itemCount: _chats.length,
-        separatorBuilder: (context, index) => const Divider(height: 1),
+        separatorBuilder: (context, index) => Divider(height: 1, color: Colors.grey.shade200),
         itemBuilder: (context, index) {
           final chat = _chats[index];
           return ListTile(
@@ -88,9 +91,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
               backgroundColor: Color(int.parse(chat['color']!)),
               child: Text(
                 chat['initial']!,
-                style: const TextStyle(
-                    color: Color(0xFF4A344D),
-                    fontSize: 20,
+                style: GoogleFonts.playfairDisplay(
+                    color: brandColor,
+                    fontSize: 22,
                     fontWeight: FontWeight.bold
                 ),
               ),
@@ -100,11 +103,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
               children: [
                 Text(
                     chat['name']!,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)
+                    style: GoogleFonts.lato(fontWeight: FontWeight.bold, fontSize: 16, color: brandColor)
                 ),
                 Text(
                     chat['time']!,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[500])
+                    style: GoogleFonts.lato(fontSize: 12, color: Colors.grey[500])
                 ),
               ],
             ),
@@ -114,21 +117,19 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 chat['message']!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                style: GoogleFonts.lato(color: Colors.grey[600], fontSize: 14),
               ),
             ),
-            // --- 2. THIS IS THE FIX ---
             onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (context) => ChatDetailScreen(
-                    customerName: chat['name']!, // We pass "Alice", "Bob", etc.
+                    customerName: chat['name']!,
                   ),
                 ),
               );
             },
-            // --------------------------
           );
         },
       ),

@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // <--- 1. NEW IMPORT
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:bloma_florist/data/product_model.dart';
 import 'package:bloma_florist/data/order_model.dart';
 
 class DatabaseService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  // This variable is now correctly used by the functions below
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   // Collection References
   CollectionReference get _productsRef => _db.collection('products');
@@ -18,7 +20,7 @@ class DatabaseService {
 
     // 2. Query ONLY their products
     return _productsRef
-        .where('merchantId', isEqualTo: user.uid) // <--- THE PRIVACY FIX
+        .where('merchantId', isEqualTo: user.uid)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs.map((doc) {
@@ -47,7 +49,13 @@ class DatabaseService {
     await _productsRef.doc(productId).delete();
   }
 
-  // (Optional: You can delete updateProductAvailability if you use 'stock' now)
+  // --- ORDER ACTIONS ---
+  Future<void> updateOrderStatus(String orderId, OrderStatus newStatus) async {
+    await _ordersRef.doc(orderId).update({
+      'status': newStatus.name, // Saves as string like "preparing"
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
 
   // --- ORDER METHODS (Filtered) ---
   Stream<List<OrderModel>> getOrdersStream() {
@@ -55,25 +63,38 @@ class DatabaseService {
     if (user == null) return Stream.value([]);
 
     return _ordersRef
-        .where('merchantId', isEqualTo: user.uid) // <--- ALSO FIXED FOR ORDERS
-        .orderBy('createdAt', descending: true)   // Ensure you have the Index for this!
+        .where('merchantId', isEqualTo: user.uid)
+        .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs.map((doc) {
-        final data = doc.data() as Map<String, dynamic>;
-
-        // Safety check for OrderModel mapping
-        return OrderModel(
-          orderId: doc.id,
-          customerName: data['customerName'] ?? 'Unknown',
-          items: data['items'] is List ? List<String>.from(data['items']) : [],
-          totalAmount: (data['totalAmount'] ?? 0.0).toDouble(),
-          status: OrderStatus.values.firstWhere(
-                (e) => e.name == data['status'],
-            orElse: () => OrderStatus.pending,
-          ),
-        );
+        return OrderModel.fromFirestore(doc.data() as Map<String, dynamic>, doc.id);
       }).toList();
     });
+  }
+
+  // --- STOCK MANAGEMENT (Moved INSIDE the class) ---
+  Future<void> decreaseStock(String productId, int quantityBought) async {
+    final docRef = _firestore.collection('products').doc(productId);
+
+    try {
+      await _firestore.runTransaction((transaction) async {
+        DocumentSnapshot snapshot = await transaction.get(docRef);
+
+        if (!snapshot.exists) {
+          throw Exception("Product does not exist!");
+        }
+
+        int currentStock = snapshot.get('stock');
+        int newStock = currentStock - quantityBought;
+
+        if (newStock >= 0) {
+          transaction.update(docRef, {'stock': newStock});
+        }
+      });
+      print("Stock updated for $productId");
+    } catch (e) {
+      print("Failed to update stock: $e");
+    }
   }
 }

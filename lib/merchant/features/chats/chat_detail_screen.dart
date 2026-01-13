@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart'; // Add Google Fonts
 import 'package:bloma_florist/data/message_model.dart';
 import 'package:bloma_florist/services/ai_service.dart';
 
@@ -14,16 +15,18 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final TextEditingController _controller = TextEditingController();
   List<Message> _messages = [];
 
+  // Theme Constants
+  final Color brandColor = const Color(0xFF4A344D);
+  final Color bgColor = const Color(0xFFFDFBF7);
+
   @override
   void initState() {
     super.initState();
     _loadMockMessages();
   }
 
-// 1. Mock Data Loading
   void _loadMockMessages() {
     if (widget.customerName == "Bob") {
-      // --- BOB (Malay Context) ---
       _messages = [
         Message(text: "Helo, adakah kedai anda buka hari ini?", isMe: false),
         Message(text: "Ya, kami buka sehingga pukul 6 petang.", isMe: true),
@@ -31,7 +34,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       ];
     }
     else if (widget.customerName == "David") {
-      // --- DAVID (Chinese Pinyin Context) ---
       _messages = [
         Message(text: "Ni hao, wo xiang wen...", isMe: false),
         Message(text: "Hi David, how can I help?", isMe: true),
@@ -39,7 +41,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       ];
     }
     else if (widget.customerName == "Alice") {
-      // --- ALICE (Spanish Context) ---
       _messages = [
         Message(text: "Hola, ¡me encantan tus ramos! ¿Podrías ver más fotos?", isMe: false),
         Message(text: "Thank you! What flowers do you prefer?", isMe: true),
@@ -48,7 +49,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       ];
     }
     else if (widget.customerName == "Catherine") {
-      // --- CATHERINE (English Delivery Context) ---
       _messages = [
         Message(text: "Hi, I just placed an order for the Rose Box.", isMe: false),
         Message(text: "Hello Catherine! Yes, we received it.", isMe: true),
@@ -58,14 +58,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       ];
     }
     else {
-      // --- DEFAULT / NEW USERS ---
       _messages = [
         Message(text: "Hi! Is this item available?", isMe: false),
       ];
     }
   }
 
-  // 2. Send Message Logic
   void _sendMessage() {
     if (_controller.text.isEmpty) return;
     setState(() {
@@ -77,12 +75,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bgColor, // THEMED BACKGROUND
       appBar: AppBar(
-        title: Text(widget.customerName, style: const TextStyle(color: Colors.black)),
-        backgroundColor: Colors.pink[50],
-        iconTheme: const IconThemeData(color: Color(0xFF4A344D)),
-        elevation: 1,
+        title: Text(widget.customerName,
+            style: GoogleFonts.playfairDisplay(color: brandColor, fontWeight: FontWeight.bold)
+        ),
+        backgroundColor: bgColor,
+        iconTheme: IconThemeData(color: brandColor),
+        elevation: 0,
+        centerTitle: true,
       ),
       body: Column(
         children: [
@@ -92,7 +93,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               itemCount: _messages.length,
               itemBuilder: (context, index) {
                 final msg = _messages[index];
-                // Use the dedicated Widget that handles Real AI translation
                 return ChatBubble(
                   message: msg.text,
                   isMe: msg.isMe,
@@ -109,15 +109,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Widget _buildInputArea() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      color: Colors.white,
+      color: Colors.white, // Input area remains white for contrast
       child: SafeArea(
         child: Row(
           children: [
             Expanded(
               child: TextField(
                 controller: _controller,
+                style: GoogleFonts.lato(),
                 decoration: InputDecoration(
                   hintText: "Type a message...",
+                  hintStyle: GoogleFonts.lato(color: Colors.grey),
                   filled: true,
                   fillColor: Colors.grey[100],
                   border: OutlineInputBorder(
@@ -130,7 +132,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             ),
             const SizedBox(width: 10),
             CircleAvatar(
-              backgroundColor: const Color(0xFF4A344D),
+              backgroundColor: brandColor,
               child: IconButton(
                 icon: const Icon(Icons.send, color: Colors.white, size: 20),
                 onPressed: _sendMessage,
@@ -142,10 +144,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// SEPARATE WIDGET: Handles AI Translation Logic internally
-// ---------------------------------------------------------------------------
 
 class ChatBubble extends StatefulWidget {
   final String message;
@@ -164,10 +162,7 @@ class _ChatBubbleState extends State<ChatBubble> {
 
   void _translate() async {
     setState(() => _isTranslating = true);
-
-    // CALL REAL AI SERVICE
     String result = await _aiService.translateText(widget.message, "English");
-
     if (mounted) {
       setState(() {
         _translatedText = result;
@@ -178,6 +173,8 @@ class _ChatBubbleState extends State<ChatBubble> {
 
   @override
   Widget build(BuildContext context) {
+    const Color brandColor = Color(0xFF4A344D);
+
     return Align(
       alignment: widget.isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -185,22 +182,30 @@ class _ChatBubbleState extends State<ChatBubble> {
         padding: const EdgeInsets.all(15),
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
         decoration: BoxDecoration(
-          color: widget.isMe ? const Color(0xFF4A344D) : Colors.pink[50],
-          borderRadius: BorderRadius.circular(20),
+            color: widget.isMe ? brandColor : Colors.white, // Purple for me, White for them
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(20),
+              topRight: const Radius.circular(20),
+              bottomLeft: widget.isMe ? const Radius.circular(20) : const Radius.circular(5),
+              bottomRight: widget.isMe ? const Radius.circular(5) : const Radius.circular(20),
+            ),
+            boxShadow: [
+              if (!widget.isMe)
+                BoxShadow(color: Colors.grey.withOpacity(0.05), blurRadius: 5, offset: const Offset(0, 2))
+            ]
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Original Message
             Text(
               widget.message,
-              style: TextStyle(
-                color: widget.isMe ? Colors.white : Colors.black87,
+              style: GoogleFonts.lato(
+                color: widget.isMe ? Colors.white : const Color(0xFF4A344D),
                 fontSize: 15,
+                fontWeight: FontWeight.w500,
               ),
             ),
 
-            // 2. Translation Result (Appears after AI finishes)
             if (_translatedText != null) ...[
               const SizedBox(height: 8),
               Container(
@@ -212,28 +217,18 @@ class _ChatBubbleState extends State<ChatBubble> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      "Translated:",
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: widget.isMe ? Colors.white70 : Colors.black54,
-                      ),
+                    Text("Translated:",
+                        style: GoogleFonts.lato(fontSize: 10, fontWeight: FontWeight.bold, color: widget.isMe ? Colors.white70 : Colors.grey)
                     ),
                     Text(
                       _translatedText!,
-                      style: TextStyle(
-                        fontStyle: FontStyle.italic,
-                        color: widget.isMe ? Colors.white : Colors.black87,
-                        fontSize: 14,
-                      ),
+                      style: GoogleFonts.lato(fontStyle: FontStyle.italic, color: widget.isMe ? Colors.white : Colors.black87, fontSize: 14),
                     ),
                   ],
                 ),
               ),
             ],
 
-            // 3. Translate Button (Only for incoming messages)
             if (!widget.isMe && _translatedText == null && !_isTranslating) ...[
               const SizedBox(height: 8),
               GestureDetector(
@@ -243,27 +238,16 @@ class _ChatBubbleState extends State<ChatBubble> {
                   children: [
                     Icon(Icons.g_translate, size: 14, color: Colors.blue[700]),
                     const SizedBox(width: 4),
-                    Text(
-                      "Translate to English",
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blue[700],
-                      ),
-                    ),
+                    Text("Translate to English", style: GoogleFonts.lato(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blue[700])),
                   ],
                 ),
               ),
             ],
 
-            // 4. Loading Indicator
             if (_isTranslating)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: SizedBox(
-                  width: 12, height: 12,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
               ),
           ],
         ),

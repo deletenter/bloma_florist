@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart'; // Add Google Fonts
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -12,9 +13,12 @@ class MyAccountScreen extends StatefulWidget {
 class _MyAccountScreenState extends State<MyAccountScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = true;
-  bool _isEditing = false; // <--- NEW: Controls View vs Edit Mode
+  bool _isEditing = false;
 
-  // Controllers
+  // Theme Constants
+  final Color brandColor = const Color(0xFF4A344D);
+  final Color bgColor = const Color(0xFFFDFBF7);
+
   final TextEditingController _shopNameController = TextEditingController();
   final TextEditingController _ownerNameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
@@ -29,7 +33,6 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
     _loadUserData();
   }
 
-  // --- 1. LOAD DATA ---
   Future<void> _loadUserData() async {
     if (currentUser == null) return;
     try {
@@ -55,7 +58,6 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
     }
   }
 
-  // --- 2. SAVE DATA ---
   Future<void> _saveChanges() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -73,10 +75,10 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Profile updated!"), backgroundColor: Color(0xFF4A344D)),
+          SnackBar(content: Text("Profile updated!", style: GoogleFonts.lato()), backgroundColor: brandColor),
         );
         setState(() {
-          _isEditing = false; // Switch back to View Mode
+          _isEditing = false;
           _isLoading = false;
         });
       }
@@ -89,37 +91,33 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bgColor, // THEMED BACKGROUND
       appBar: AppBar(
-        title: const Text("My Account", style: TextStyle(color: Colors.black)),
+        title: Text("My Account",
+            style: GoogleFonts.playfairDisplay(color: brandColor, fontWeight: FontWeight.bold, fontSize: 22)
+        ),
         centerTitle: true,
-        backgroundColor: Colors.white,
+        backgroundColor: bgColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black),
+        iconTheme: IconThemeData(color: brandColor),
         actions: [
-          // TOGGLE BUTTON: Edit vs Cancel
           IconButton(
-            icon: Icon(_isEditing ? Icons.close : Icons.edit, color: const Color(0xFF4A344D)),
+            icon: Icon(_isEditing ? Icons.close : Icons.edit, color: brandColor),
             onPressed: () {
-              if (_isEditing) {
-                // If cancelling, reload data to undo unsaved changes
-                _loadUserData();
-              }
+              if (_isEditing) _loadUserData();
               setState(() => _isEditing = !_isEditing);
             },
           )
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF4A344D)))
+          ? Center(child: CircularProgressIndicator(color: brandColor))
           : SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
             _buildProfileHeader(),
             const SizedBox(height: 30),
-
-            // SWITCH: Show either Display Mode or Edit Form
             _isEditing ? _buildEditForm() : _buildDisplayView(),
           ],
         ),
@@ -127,7 +125,6 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
     );
   }
 
-  // --- TOP AVATAR SECTION ---
   Widget _buildProfileHeader() {
     return Column(
       children: [
@@ -135,10 +132,10 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
           children: [
             CircleAvatar(
               radius: 50,
-              backgroundColor: Colors.grey[200],
+              backgroundColor: Colors.white,
               child: Text(
                 _ownerNameController.text.isNotEmpty ? _ownerNameController.text[0].toUpperCase() : "M",
-                style: const TextStyle(fontSize: 40, color: Color(0xFF4A344D), fontWeight: FontWeight.bold),
+                style: GoogleFonts.playfairDisplay(fontSize: 40, color: brandColor, fontWeight: FontWeight.bold),
               ),
             ),
             if (_isEditing)
@@ -147,7 +144,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                 right: 0,
                 child: Container(
                   padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(color: Color(0xFF4A344D), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: brandColor, shape: BoxShape.circle),
                   child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
                 ),
               ),
@@ -156,17 +153,16 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
         const SizedBox(height: 15),
         Text(
           _shopNameController.text.isEmpty ? "My Shop" : _shopNameController.text,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          style: GoogleFonts.playfairDisplay(fontSize: 24, fontWeight: FontWeight.bold, color: brandColor),
         ),
         Text(
           _emailController.text,
-          style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+          style: GoogleFonts.lato(fontSize: 14, color: Colors.grey[600]),
         ),
       ],
     );
   }
 
-  // --- MODE 1: DISPLAY ONLY (Clean List) ---
   Widget _buildDisplayView() {
     return Column(
       children: [
@@ -184,23 +180,24 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
       margin: const EdgeInsets.only(bottom: 15),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[200]!),
+        border: Border.all(color: Colors.grey.shade100),
+        boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.05), blurRadius: 5, offset: const Offset(0, 2))],
       ),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFF4A344D), size: 24),
+          Icon(icon, color: brandColor, size: 24),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                Text(title, style: GoogleFonts.lato(fontSize: 12, color: Colors.grey[600])),
                 const SizedBox(height: 4),
                 Text(
                   value.isEmpty ? "Not set" : value,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Colors.black87),
+                  style: GoogleFonts.lato(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87),
                 ),
               ],
             ),
@@ -210,7 +207,6 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
     );
   }
 
-  // --- MODE 2: EDIT FORM (Inputs) ---
   Widget _buildEditForm() {
     return Form(
       key: _formKey,
@@ -229,10 +225,10 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
             child: ElevatedButton(
               onPressed: _saveChanges,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4A344D),
+                backgroundColor: brandColor,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: const Text("Save Changes", style: TextStyle(fontSize: 16, color: Colors.white)),
+              child: Text("Save Changes", style: GoogleFonts.lato(fontSize: 16, color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -248,14 +244,17 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
         controller: controller,
         readOnly: isReadOnly,
         maxLines: maxLines,
+        style: GoogleFonts.lato(),
         keyboardType: isPhone ? TextInputType.phone : (isEmail ? TextInputType.emailAddress : TextInputType.text),
         decoration: InputDecoration(
           labelText: label,
-          prefixIcon: Icon(icon, color: Colors.grey),
+          labelStyle: GoogleFonts.lato(color: Colors.grey[600]),
+          prefixIcon: Icon(icon, color: brandColor.withOpacity(0.5)),
           filled: true,
-          fillColor: isReadOnly ? Colors.grey[200] : const Color(0xFFF5F6F9),
+          fillColor: isReadOnly ? Colors.grey[100] : Colors.white, // White fill for better contrast on cream
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF4A344D))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: brandColor)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade200)),
         ),
         validator: (value) => !isReadOnly && (value == null || value.isEmpty) ? "Please enter $label" : null,
       ),

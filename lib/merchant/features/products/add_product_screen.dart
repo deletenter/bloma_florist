@@ -1,8 +1,9 @@
-import 'dart:convert'; // Required for Base64
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart'; // For kIsWeb
-import 'package:firebase_auth/firebase_auth.dart'; // <--- 1. NEW IMPORT
+import 'package:flutter/foundation.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:bloma_florist/merchant/features/image_helper.dart';
 import 'package:bloma_florist/data/product_model.dart';
 import 'package:bloma_florist/services/database_service.dart';
@@ -19,8 +20,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
   final DatabaseService _dbService = DatabaseService();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _priceController = TextEditingController();
-  final TextEditingController _descController = TextEditingController(); // <--- 2. NEW
-  final TextEditingController _stockController = TextEditingController(); // <--- 2. NEW
+  final TextEditingController _descController = TextEditingController();
+  final TextEditingController _stockController = TextEditingController();
 
   final ImageHelper _imageHelper = ImageHelper();
 
@@ -29,14 +30,18 @@ class _AddProductScreenState extends State<AddProductScreen> {
   String? _selectedImagePath;
   bool _isLoading = false;
 
+  // Theme Constants
+  final Color brandColor = const Color(0xFF4A344D);
+  final Color bgColor = const Color(0xFFFDFBF7);
+
   @override
   void initState() {
     super.initState();
     if (widget.existingProduct != null) {
       _nameController.text = widget.existingProduct!.name;
       _priceController.text = widget.existingProduct!.price.toString();
-      _descController.text = widget.existingProduct!.description; // Load desc
-      _stockController.text = widget.existingProduct!.stock.toString(); // Load stock
+      _descController.text = widget.existingProduct!.description;
+      _stockController.text = widget.existingProduct!.stock.toString();
       _selectedCategory = widget.existingProduct!.category;
       _selectedImagePath = widget.existingProduct!.imagePath;
     }
@@ -61,44 +66,40 @@ class _AddProductScreenState extends State<AddProductScreen> {
   }
 
   Future<void> _handlePublish() async {
-    // 1. Validation
     if (_nameController.text.isEmpty ||
         _priceController.text.isEmpty ||
         _stockController.text.isEmpty ||
         _selectedCategory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill in all required fields")),
+        SnackBar(
+          content: Text("Please fill in all required fields", style: GoogleFonts.lato()),
+          backgroundColor: Colors.redAccent,
+        ),
       );
       return;
     }
 
-    // 2. Get Merchant ID
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
     setState(() => _isLoading = true);
 
     try {
-      // --- IMAGE LOGIC FIX STARTS HERE ---
       String finalImageString = widget.existingProduct?.imagePath ?? '';
 
-      // Check if user selected a NEW image
       if (_selectedImagePath != null) {
         bool isUrl = _selectedImagePath!.startsWith('http');
         bool isBase64 = _selectedImagePath!.startsWith('data:');
 
-        // Only convert if it is NOT a URL and NOT Base64 (meaning it's a local file)
         if (!isUrl && !isBase64) {
           final converted = await _convertImageToBase64(_selectedImagePath!);
           if (converted != null) {
             finalImageString = converted;
           }
         } else {
-          // If it's already a URL or Base64, just keep it
           finalImageString = _selectedImagePath!;
         }
       }
-      // --- IMAGE LOGIC FIX ENDS HERE ---
 
       final newProduct = Product(
         id: widget.existingProduct?.id ?? '',
@@ -130,37 +131,25 @@ class _AddProductScreenState extends State<AddProductScreen> {
 
   Widget _buildDisplayImage() {
     if (_selectedImagePath == null || _selectedImagePath!.isEmpty) {
-      return const Icon(Icons.add_a_photo, size: 40, color: Colors.grey);
+      return Center(
+        child: Text("Tap to upload image",
+            style: GoogleFonts.lato(color: Colors.grey[400], fontSize: 14)
+        ),
+      );
     }
 
-    // 1. Handle Base64 (Existing Image stored as text)
+    ImageProvider imageProvider;
     if (_selectedImagePath!.startsWith('data:')) {
-      return Image.memory(
-        base64Decode(_selectedImagePath!.split(',').last),
-        fit: BoxFit.cover,
-        errorBuilder: (_,_,_) => const Icon(Icons.broken_image),
-      );
-    }
-
-    // 2. Handle URL (Existing Image stored as link - THIS WAS MISSING)
-    if (_selectedImagePath!.startsWith('http')) {
-      return Image.network(
-        _selectedImagePath!,
-        fit: BoxFit.cover,
-        errorBuilder: (_,_,_) => const Icon(Icons.broken_image),
-      );
-    }
-
-    // 3. Handle Local File (New Image selected from Gallery)
-    if (kIsWeb) {
-      return Image.network(_selectedImagePath!, fit: BoxFit.cover);
+      imageProvider = MemoryImage(base64Decode(_selectedImagePath!.split(',').last));
+    } else if (_selectedImagePath!.startsWith('http')) {
+      imageProvider = NetworkImage(_selectedImagePath!);
+    } else if (kIsWeb) {
+      imageProvider = NetworkImage(_selectedImagePath!);
     } else {
-      return Image.file(
-        File(_selectedImagePath!),
-        fit: BoxFit.cover,
-        errorBuilder: (_,_,_) => const Icon(Icons.broken_image),
-      );
+      imageProvider = FileImage(File(_selectedImagePath!));
     }
+
+    return Image(image: imageProvider, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(Icons.broken_image));
   }
 
   @override
@@ -168,96 +157,149 @@ class _AddProductScreenState extends State<AddProductScreen> {
     bool isEditing = widget.existingProduct != null;
 
     return Scaffold(
+      backgroundColor: bgColor,
       appBar: AppBar(
-        title: Text(isEditing ? "Edit Product" : "Add New Product"),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
+        title: Text(
+          isEditing ? "Edit Product" : "New Product",
+          style: GoogleFonts.playfairDisplay(color: brandColor, fontWeight: FontWeight.bold, fontSize: 22),
+        ),
+        centerTitle: true,
+        backgroundColor: bgColor,
         elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.close, color: brandColor),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
+        padding: const EdgeInsets.all(24.0),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image Picker
-            GestureDetector(
-              onTap: _pickImage,
-              child: Container(
-                height: 150,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Colors.grey[200],
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: Colors.grey.shade300),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: _buildDisplayImage(),
+            // --- CLEAN IMAGE PICKER ---
+            Center(
+              child: GestureDetector(
+                onTap: _pickImage,
+                child: Container(
+                  height: 200,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    // Shadow only, NO BorderSide
+                    boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4))],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: _buildDisplayImage(),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            const Text("Tap to add photo", style: TextStyle(color: Colors.grey, fontSize: 12)),
 
+            const SizedBox(height: 40),
+
+            // --- MINIMAL FORM FIELDS ---
+            _buildMinimalField(controller: _nameController, label: "Product Name"),
             const SizedBox(height: 20),
-            TextField(controller: _nameController, decoration: const InputDecoration(labelText: "Product Name")),
 
-            const SizedBox(height: 15),
-            DropdownButtonFormField<String>(
-              decoration: const InputDecoration(labelText: "Select Category", border: OutlineInputBorder()),
-              initialValue: _selectedCategory,
-              items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-              onChanged: (val) => setState(() => _selectedCategory = val),
+            // --- CLEAN DROPDOWN (Fixed Border Issue) ---
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4))],
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButtonFormField<String>(
+                  // FIX: Explicitly disable ALL border states
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                  hint: Text("Category", style: GoogleFonts.lato(color: Colors.grey[400])),
+                  value: _selectedCategory,
+                  items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c, style: GoogleFonts.lato()))).toList(),
+                  onChanged: (val) => setState(() => _selectedCategory = val),
+                  icon: Icon(Icons.keyboard_arrow_down, color: Colors.grey[400]),
+                ),
+              ),
             ),
 
-            const SizedBox(height: 15),
+            const SizedBox(height: 20),
+
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: _priceController,
-                    decoration: const InputDecoration(labelText: "Price (RM)"),
-                    keyboardType: TextInputType.numberWithOptions(decimal: true),
-                  ),
+                  child: _buildMinimalField(controller: _priceController, label: "Price", isNumber: true),
                 ),
-                const SizedBox(width: 15),
+                const SizedBox(width: 20),
                 Expanded(
-                  child: TextField(
-                    controller: _stockController,
-                    decoration: const InputDecoration(labelText: "Stock Qty"),
-                    keyboardType: TextInputType.number,
-                  ),
+                  child: _buildMinimalField(controller: _stockController, label: "Stock", isNumber: true),
                 ),
               ],
             ),
 
-            const SizedBox(height: 15),
-            TextField(
-              controller: _descController,
-              decoration: const InputDecoration(
-                labelText: "Description (Optional)",
-                border: OutlineInputBorder(),
-                alignLabelWithHint: true,
-              ),
-              maxLines: 3,
-            ),
+            const SizedBox(height: 20),
 
-            const SizedBox(height: 30),
+            _buildMinimalField(controller: _descController, label: "Description", maxLines: 4),
+
+            const SizedBox(height: 50),
+
+            // --- CLEAN BUTTON ---
             SizedBox(
               width: double.infinity,
-              height: 50,
+              height: 54,
               child: ElevatedButton(
                 onPressed: _isLoading ? null : _handlePublish,
                 style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4A344D),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))
+                  backgroundColor: brandColor,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: _isLoading
                     ? const CircularProgressIndicator(color: Colors.white)
-                    : Text(isEditing ? "Update Changes" : "Publish Product",
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    : Text(
+                  isEditing ? "Save Changes" : "Publish",
+                  style: GoogleFonts.lato(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMinimalField({
+    required TextEditingController controller,
+    required String label,
+    bool isNumber = false,
+    int maxLines = 1,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        // Shadow only, no BorderSide
+        boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: TextField(
+        controller: controller,
+        maxLines: maxLines,
+        keyboardType: isNumber ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+        style: GoogleFonts.lato(fontSize: 16, color: Colors.black87),
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: GoogleFonts.lato(color: Colors.grey[400]),
+          alignLabelWithHint: true,
+          // FIX: Explicitly disable ALL border states
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         ),
       ),
     );
