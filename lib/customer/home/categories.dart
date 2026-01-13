@@ -1,3 +1,6 @@
+import 'package:bloma_florist/categories_screen/flowers_screen.dart';
+import 'package:bloma_florist/categories_screen/bouquet_screen.dart';
+import 'package:bloma_florist/categories_screen/gift_box_screen.dart';
 import 'package:flutter/material.dart';
 
 class Categories extends StatelessWidget {
@@ -8,7 +11,7 @@ class Categories extends StatelessWidget {
     final List<Map<String, dynamic>> categories = [
       {"icon": "assets/images/flower.png", "text": "Flowers"},
       {"icon": "assets/images/bouquet.png", "text": "Bouquet"},
-      {"icon": "assets/images/combo.png", "text": "Combo"},
+      {"icon": "assets/images/combo.png", "text": "Gift Box"},
     ];
 
     return Column(
@@ -33,7 +36,26 @@ class Categories extends StatelessWidget {
               (index) => CategoryCard(
                 icon: categories[index]["icon"],
                 text: categories[index]["text"],
-                press: () {},
+                press: () {
+                  final label = categories[index]["text"];
+
+                  if (label == "Flowers") {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const FlowersScreen()),
+                    );
+                  } else if (label == "Bouquet") {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const BouquetScreen()),
+                    );
+                  } else {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const GiftBoxScreen()),
+                    );
+                  }
+                },
               ),
             ),
           ),
