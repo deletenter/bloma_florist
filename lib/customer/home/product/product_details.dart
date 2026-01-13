@@ -44,6 +44,7 @@ class ProductDetailsState extends State<ProductDetails> {
         'imageUrl': widget.product.imageUrl,
         'price': widget.product.price,
         'quantity': quantity,
+        'merchantId': widget.product.merchantId,
       }, SetOptions(merge: true));
 
       if (!mounted) return;

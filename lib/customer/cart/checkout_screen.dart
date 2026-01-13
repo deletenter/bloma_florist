@@ -269,6 +269,7 @@ class CheckoutScreen extends StatelessWidget {
         'price': (data['price'] as num?)?.toDouble() ?? 0.0,
         'quantity': (data['quantity'] as num?)?.toInt() ?? 1,
         'imageUrl': (data['imageUrl'] ?? '').toString(),
+        'merchantId': (data['merchantId'] ?? '').toString(),
       };
     }).toList();
 
@@ -287,8 +288,6 @@ class CheckoutScreen extends StatelessWidget {
       'total': total,
       'status': 'pending',
       'paymentMethod': 'paypal',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
     });
 
     // Clear cart items subcollection
