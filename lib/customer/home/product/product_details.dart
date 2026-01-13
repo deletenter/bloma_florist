@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ProductDetails extends StatefulWidget {
-  final Products product;
+  final Product product;
   const ProductDetails({super.key, required this.product});
 
   @override
@@ -33,21 +33,18 @@ class ProductDetailsState extends State<ProductDetails> {
       }
 
       final uid = user.uid;
-      final docId = '${uid}_${widget.product.productid}';
 
-      await FirebaseFirestore.instance
-          .collection('product cart')
-          .doc(docId)
-          .set({
-            'uid': uid,
-            'productid': widget
-                .product
-                .productid,
-            'name': widget.product.name,
-            'image': widget.product.image,
-            'price': widget.product.price, 
-            'quantity': quantity,
-          }, SetOptions(merge: true)); 
+      final cartDoc = FirebaseFirestore.instance.collection('carts').doc(uid);
+      final itemDoc = cartDoc.collection('items').doc(widget.product.productId);
+
+      await cartDoc.set({'uid': uid}, SetOptions(merge: true));
+      await itemDoc.set({
+        'productId': widget.product.productId,
+        'name': widget.product.name,
+        'imageUrl': widget.product.imageUrl,
+        'price': widget.product.price,
+        'quantity': quantity,
+      }, SetOptions(merge: true));
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -79,18 +76,39 @@ class ProductDetailsState extends State<ProductDetails> {
           'Product Details',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.black),
       ),
+      backgroundColor: Colors.white,
       body: SingleChildScrollView(
         child: Column(
           children: [
             const SizedBox(height: 16),
+
             Center(
               child: SizedBox(
                 height: 300,
                 width: 300,
-                child: Image.asset(widget.product.image, fit: BoxFit.cover),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    widget.product.imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Center(
+                        child: Icon(Icons.broken_image, size: 48),
+                      );
+                    },
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return const Center(child: CircularProgressIndicator());
+                    },
+                  ),
+                ),
               ),
             ),
+
             const SizedBox(height: 16),
 
             Text(
@@ -120,6 +138,14 @@ class ProductDetailsState extends State<ProductDetails> {
                 style: const TextStyle(fontSize: 16),
                 textAlign: TextAlign.center,
               ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // optional: show total
+            Text(
+              'Total: RM ${total.toStringAsFixed(2)}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
 
             const SizedBox(height: 24),

@@ -4,7 +4,7 @@ import 'package:bloma_florist/customer/home/product/product_details.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ProductCard extends StatefulWidget {
-  final Products product;
+  final Product product;
 
   const ProductCard({super.key, required this.product});
 
@@ -64,11 +64,11 @@ class _ProductCardState extends State<ProductCard> {
                 height: 130,
                 width: 130,
                 child: Image.asset(
-                  widget.product.image,
+                  widget.product.imageUrl,
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) {
                     return Text(
-                      widget.product.image,
+                      widget.product.imageUrl,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     );
