@@ -5,7 +5,6 @@ import 'checkout_screen.dart';
 
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
-
   static String routeName = "/CartScreen";
 
   @override
@@ -13,19 +12,25 @@ class CartScreen extends StatelessWidget {
     final user = FirebaseAuth.instance.currentUser;
     final uid = user?.uid;
 
-    final cartQuery = FirebaseFirestore.instance
-        .collection('product cart')
-        .where('uid', isEqualTo: uid);
+    if (uid == null) {
+      return const Scaffold(body: Center(child: Text("Please log in first.")));
+    }
+
+    // ✅ MATCH YOUR DB: carts/{uid}/items
+    final itemsQuery = FirebaseFirestore.instance
+        .collection('carts')
+        .doc(uid)
+        .collection('items');
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
+        title: const Text(
           "Cart",
           style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
         ),
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: cartQuery.snapshots(),
+        stream: itemsQuery.snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(child: Text("Error: ${snapshot.error}"));
@@ -35,17 +40,15 @@ class CartScreen extends StatelessWidget {
           }
 
           final docs = snapshot.data?.docs ?? [];
-
           if (docs.isEmpty) {
             return const Center(child: Text("Your cart is empty."));
           }
 
-          // Calculate total
           double total = 0;
           for (final d in docs) {
             final data = d.data() as Map<String, dynamic>;
-            final price = (data['price'] ?? 0).toDouble();
-            final qty = (data['quantity'] ?? 1) as int;
+            final price = (data['price'] as num?)?.toDouble() ?? 0.0;
+            final qty = (data['quantity'] as num?)?.toInt() ?? 1;
             total += price * qty;
           }
 
@@ -61,9 +64,10 @@ class CartScreen extends StatelessWidget {
                     final data = doc.data() as Map<String, dynamic>;
 
                     final name = (data['name'] ?? '') as String;
-                    final image = (data['image'] ?? '') as String;
-                    final price = (data['price'] ?? 0).toDouble();
-                    final qty = (data['quantity'] ?? 1) as int;
+                    final imageUrl =
+                        (data['imageUrl'] ?? '') as String; // ✅ your DB field
+                    final price = (data['price'] as num?)?.toDouble() ?? 0.0;
+                    final qty = (data['quantity'] as num?)?.toInt() ?? 1;
 
                     final subtotal = price * qty;
 
@@ -76,14 +80,11 @@ class CartScreen extends StatelessWidget {
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [
-                            // Image
                             ClipRRect(
                               borderRadius: BorderRadius.circular(10),
-                              child: _buildImage(image),
+                              child: _buildImage(imageUrl),
                             ),
                             const SizedBox(width: 12),
-
-                            // Details
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,14 +110,11 @@ class CartScreen extends StatelessWidget {
                                 ],
                               ),
                             ),
-
                             IconButton(
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () async {
-                                await FirebaseFirestore.instance
-                                    .collection('product cart')
-                                    .doc(doc.id)
-                                    .delete();
+                                // ✅ delete from carts/{uid}/items/{itemDocId}
+                                await itemsQuery.doc(doc.id).delete();
                               },
                             ),
                           ],
@@ -126,63 +124,7 @@ class CartScreen extends StatelessWidget {
                   },
                 ),
               ),
-
-              // Total section
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  boxShadow: const [
-                    BoxShadow(
-                      blurRadius: 8,
-                      offset: Offset(0, -2),
-                      color: Colors.black12,
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    const Text(
-                      "Total",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      "RM ${total.toStringAsFixed(2)}",
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const CheckoutScreen(),
-                              ),
-                            );
-                          },
-                          child: const Text(
-                            "Checkout",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _totalBar(context, total),
             ],
           );
         },
@@ -190,15 +132,59 @@ class CartScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildImage(String image) {
-    // If you store assets paths like "assets/images/..."
-    if (image.startsWith('assets/')) {
-      return Image.asset(image, width: 80, height: 80, fit: BoxFit.cover);
-    }
+  Widget _totalBar(BuildContext context, double total) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        boxShadow: const [
+          BoxShadow(
+            blurRadius: 8,
+            offset: Offset(0, -2),
+            color: Colors.black12,
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          const Text(
+            "Total",
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const Spacer(),
+          Text(
+            "RM ${total.toStringAsFixed(2)}",
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: SizedBox(
+              height: 48,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+                  );
+                },
+                child: const Text(
+                  "Checkout",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-    // If you store URLs
+  Widget _buildImage(String imageUrl) {
+    if (imageUrl.startsWith('assets/')) {
+      return Image.asset(imageUrl, width: 80, height: 80, fit: BoxFit.cover);
+    }
     return Image.network(
-      image,
+      imageUrl,
       width: 80,
       height: 80,
       fit: BoxFit.cover,

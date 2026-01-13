@@ -27,9 +27,10 @@ class CheckoutScreen extends StatelessWidget {
 
     final uid = user.uid;
 
-    final cartQuery = FirebaseFirestore.instance
-        .collection('product cart')
-        .where('uid', isEqualTo: uid);
+    final itemsQuery = FirebaseFirestore.instance
+        .collection('carts')
+        .doc(uid)
+        .collection('items');
 
     return Scaffold(
       appBar: AppBar(
@@ -39,7 +40,7 @@ class CheckoutScreen extends StatelessWidget {
         ),
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: cartQuery.snapshots(),
+        stream: itemsQuery.snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(child: Text("Error: ${snapshot.error}"));
@@ -57,8 +58,8 @@ class CheckoutScreen extends StatelessWidget {
           double total = 0;
           for (final d in docs) {
             final data = d.data() as Map<String, dynamic>;
-            final price = ((data['price'] ?? 0) as num).toDouble();
-            final qty = ((data['quantity'] ?? 1) as num).toInt();
+            final price = (data['price'] as num?)?.toDouble() ?? 0.0;
+            final qty = (data['quantity'] as num?)?.toInt() ?? 1;
             total += price * qty;
           }
 
@@ -71,8 +72,8 @@ class CheckoutScreen extends StatelessWidget {
                     children: docs.map((doc) {
                       final data = doc.data() as Map<String, dynamic>;
                       final name = (data['name'] ?? '') as String;
-                      final price = ((data['price'] ?? 0) as num).toDouble();
-                      final qty = ((data['quantity'] ?? 1) as num).toInt();
+                      final price = (data['price'] as num?)?.toDouble() ?? 0.0;
+                      final qty = (data['quantity'] as num?)?.toInt() ?? 1;
 
                       return ListTile(
                         title: Text(
@@ -136,7 +137,7 @@ class CheckoutScreen extends StatelessWidget {
     required String uid,
     required List<QueryDocumentSnapshot> cartDocs,
   }) async {
-    // Step 1 + 3: Create pending order AND clear cart atomically
+    //Create pending order AND clear cart atomically
     late final String orderId;
     try {
       orderId = await _createPendingOrderAndClearCart(
@@ -159,7 +160,7 @@ class CheckoutScreen extends StatelessWidget {
       return;
     }
 
-    // Step 2: Open PayPal
+    //Open PayPal
     const currency = 'MYR';
     final items = _buildPayPalItems(cartDocs: cartDocs, currency: currency);
 
@@ -194,11 +195,9 @@ class CheckoutScreen extends StatelessWidget {
           version: PayPalApiVersion.v2,
           sandboxMode: true,
 
-          // Leave these null if the package handles token internally.
           getAccessToken: null,
           approvalUrl: null,
 
-          // NOTE: Do NOT hardcode these in production (use secure backend/env).
           clientId:
               "AbY9qpCL87Xv-I1GCm16yW5wWo-mcrAorMSBgsEE5LLYSPsGdrjYM7dIxWrfHlZ59wR3gWjbsd9Tg0Fv",
           secretKey:
@@ -210,10 +209,7 @@ class CheckoutScreen extends StatelessWidget {
             await _updateOrderStatus(
               orderId: orderId,
               status: 'paid',
-              extra: {
-                // Store only what you need; this object can be large.
-                'paypalPayment': payment,
-              },
+              extra: {'paypalPayment': payment},
             );
 
             if (paypalContext.mounted) {
@@ -222,14 +218,6 @@ class CheckoutScreen extends StatelessWidget {
               );
               Navigator.pop(paypalContext); // close PayPal view
               Navigator.pop(paypalContext); // back from checkout
-            }
-
-            if (paypalContext.mounted) {
-              ScaffoldMessenger.of(paypalContext).showSnackBar(
-                const SnackBar(content: Text("Payment not completed.")),
-              );
-              Navigator.pop(paypalContext);
-              Navigator.pop(paypalContext);
             }
 
             return const Right<PayPalErrorModel, dynamic>(null);
@@ -265,9 +253,8 @@ class CheckoutScreen extends StatelessWidget {
     );
   }
 
-  // ---------- Firestore helpers ----------
+  //Firestore helpers
 
-  // Creates order with status "pending" AND clears cart in ONE batch commit (atomic).
   static Future<String> _createPendingOrderAndClearCart({
     required String uid,
     required List<QueryDocumentSnapshot> cartDocs,
@@ -277,22 +264,20 @@ class CheckoutScreen extends StatelessWidget {
     final items = cartDocs.map((d) {
       final data = d.data() as Map<String, dynamic>;
       return {
-        'productid': data['productid'],
-        'name': data['name'],
-        'price': data['price'],
-        'quantity': data['quantity'],
-        'image': data['image'],
+        'productId': (data['productId'] ?? d.id).toString(),
+        'name': (data['name'] ?? '').toString(),
+        'price': (data['price'] as num?)?.toDouble() ?? 0.0,
+        'quantity': (data['quantity'] as num?)?.toInt() ?? 1,
+        'imageUrl': (data['imageUrl'] ?? '').toString(),
       };
     }).toList();
 
     final total = items.fold<num>(
       0,
-      (sum, it) =>
-          sum + ((it['price'] ?? 0) as num) * ((it['quantity'] ?? 1) as num),
+      (sum, it) => sum + (it['price'] as num) * (it['quantity'] as num),
     );
 
     final orderRef = db.collection('orders').doc();
-
     final batch = db.batch();
 
     // Create order
@@ -306,7 +291,7 @@ class CheckoutScreen extends StatelessWidget {
       'updatedAt': FieldValue.serverTimestamp(),
     });
 
-    // Clear cart immediately
+    // Clear cart items subcollection
     for (final d in cartDocs) {
       batch.delete(d.reference);
     }
@@ -329,7 +314,7 @@ class CheckoutScreen extends StatelessWidget {
     });
   }
 
-  // ---------- PayPal items helper ----------
+  //PayPal items helper
 
   static List<PaypalTransactionV2Item> _buildPayPalItems({
     required List<QueryDocumentSnapshot> cartDocs,
@@ -337,10 +322,12 @@ class CheckoutScreen extends StatelessWidget {
   }) {
     return cartDocs.map((d) {
       final data = d.data() as Map<String, dynamic>;
-      final name = (data['name'] ?? '') as String;
-      final price = ((data['price'] ?? 0) as num).toDouble();
-      final qty = ((data['quantity'] ?? 1) as num).toInt();
-      final productid = (data['productid'] ?? '').toString();
+      final name = (data['name'] ?? '').toString();
+      final price = (data['price'] as num?)?.toDouble() ?? 0.0;
+      final qty = (data['quantity'] as num?)?.toInt() ?? 1;
+
+      // Your DB uses "productId"
+      final productId = (data['productId'] ?? d.id).toString();
 
       return PaypalTransactionV2Item(
         name: name,
@@ -349,7 +336,7 @@ class CheckoutScreen extends StatelessWidget {
         unitAmount: price,
         currency: currency,
         category: PayPalItemCategoryV2.physicalGoods,
-        sku: productid.isEmpty ? "" : productid,
+        sku: productId,
       );
     }).toList();
   }

@@ -2,6 +2,7 @@ import 'package:bloma_florist/customer/home/product/product.dart';
 import 'package:flutter/material.dart';
 import 'package:bloma_florist/customer/home/product/product_details.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:convert';
 
 class ProductCard extends StatefulWidget {
   final Product product;
@@ -30,10 +31,59 @@ class _ProductCardState extends State<ProductCard> {
     );
   }
 
+  Widget _buildProductImage(String value) {
+    final v = value.trim();
+
+    // 1) Base64 data URI: data:image/jpeg;base64,xxxx
+    if (v.startsWith('data:image')) {
+      try {
+        final base64Str = v.split(',').last;
+        final bytes = base64Decode(base64Str);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _imageFallback(),
+        );
+      } catch (_) {
+        return _imageFallback();
+      }
+    }
+
+    // 2) Network URL
+    if (v.startsWith('http://') || v.startsWith('https://')) {
+      return Image.network(
+        v,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+        },
+        errorBuilder: (_, __, ___) => _imageFallback(),
+      );
+    }
+
+    // 3) Asset path
+    return Image.asset(
+      v,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => _imageFallback(),
+    );
+  }
+
+  Widget _imageFallback() {
+    return Container(
+      color: Colors.grey.shade200,
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.broken_image_outlined,
+        size: 36,
+        color: Colors.grey,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final productQuery = FirebaseFirestore.instance.collection('products');
-
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -63,25 +113,23 @@ class _ProductCardState extends State<ProductCard> {
               SizedBox(
                 height: 130,
                 width: 130,
-                child: Image.asset(
-                  widget.product.imageUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Text(
-                      widget.product.imageUrl,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    );
-                  },
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: _buildProductImage(widget.product.imageUrl),
                 ),
               ),
+              const SizedBox(height: 8),
               Text(
                 widget.product.name,
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                 ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
+              const SizedBox(height: 4),
               Text(
                 'RM ${widget.product.price.toStringAsFixed(2)}',
                 style: const TextStyle(
