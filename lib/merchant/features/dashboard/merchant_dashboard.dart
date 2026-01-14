@@ -374,6 +374,7 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
       ),
       child: LineChart(
         LineChartData(
+          minY: 0,
           gridData: FlGridData(show: false),
           titlesData: FlTitlesData(show: false),
           borderData: FlBorderData(show: false),
@@ -381,6 +382,8 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
             LineChartBarData(
               spots: spots.isEmpty ? [const FlSpot(0,0)] : spots,
               isCurved: true,
+              curveSmoothness: 0.15, // Reduces the intensity of the "dip"
+              preventCurveOverShooting: true, // Specifically prevents the line from dipping below 0
               color: brandColor,
               barWidth: 3,
               isStrokeCapRound: true,

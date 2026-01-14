@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart'; // Add Google Fonts
+import 'package:cloud_firestore/cloud_firestore.dart'; // Required for syncing user data
+import 'package:google_fonts/google_fonts.dart';
 import 'package:bloma_florist/data/order_model.dart';
 import 'package:bloma_florist/services/database_service.dart';
 import 'package:intl/intl.dart';
@@ -17,20 +18,25 @@ class _OrderListScreenState extends State<OrderListScreen> {
 
   Color _getStatusColor(OrderStatus status) {
     switch (status) {
-      case OrderStatus.pending: return Colors.blue.shade600;
-      case OrderStatus.preparing: return Colors.orange.shade700;
-      case OrderStatus.delivered: return Colors.green.shade700;
-      case OrderStatus.cancelled: return Colors.red.shade700;
+      case OrderStatus.pending:
+        return Colors.blue.shade600;
+      case OrderStatus.preparing:
+        return Colors.orange.shade700;
+      case OrderStatus.delivered:
+        return Colors.green.shade700;
+      case OrderStatus.cancelled:
+        return Colors.red.shade700;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFBF7), // THEMED BACKGROUND
+      backgroundColor: const Color(0xFFFDFBF7),
       appBar: AppBar(
         title: Text("Order Management",
-            style: GoogleFonts.playfairDisplay(color: brandColor, fontWeight: FontWeight.bold, fontSize: 22)),
+            style: GoogleFonts.playfairDisplay(
+                color: brandColor, fontWeight: FontWeight.bold, fontSize: 22)),
         backgroundColor: const Color(0xFFFDFBF7),
         elevation: 0,
         centerTitle: true,
@@ -42,10 +48,16 @@ class _OrderListScreenState extends State<OrderListScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) return Center(child: Text("Error: ${snapshot.error}"));
+          if (snapshot.hasError) {
+            return Center(child: Text("Error: ${snapshot.error}"));
+          }
 
           final orders = snapshot.data ?? [];
-          if (orders.isEmpty) return Center(child: Text("No active orders found.", style: GoogleFonts.lato()));
+          if (orders.isEmpty) {
+            return Center(
+                child: Text("No active orders found.",
+                    style: GoogleFonts.lato()));
+          }
 
           return ListView.builder(
             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -55,7 +67,8 @@ class _OrderListScreenState extends State<OrderListScreen> {
               return _MerchantOrderCard(
                 order: order,
                 statusColor: _getStatusColor(order.status),
-                onUpdate: (newStatus) => _dbService.updateOrderStatus(order.orderId, newStatus),
+                onUpdate: (newStatus) =>
+                    _dbService.updateOrderStatus(order.orderId, newStatus),
               );
             },
           );
@@ -73,7 +86,7 @@ class _MerchantOrderCard extends StatelessWidget {
   const _MerchantOrderCard({
     required this.order,
     required this.statusColor,
-    required this.onUpdate
+    required this.onUpdate,
   });
 
   @override
@@ -96,11 +109,13 @@ class _MerchantOrderCard extends StatelessWidget {
           child: Icon(Icons.local_shipping_outlined, color: statusColor),
         ),
         title: Text("Order #${order.orderId.substring(0, 5).toUpperCase()}",
-            style: GoogleFonts.lato(fontWeight: FontWeight.bold, color: brandColor)),
-        subtitle: Text(dateStr, style: GoogleFonts.lato(color: Colors.grey[600], fontSize: 12)),
+            style: GoogleFonts.lato(
+                fontWeight: FontWeight.bold, color: brandColor)),
+        subtitle: Text(dateStr,
+            style: GoogleFonts.lato(color: Colors.grey[600], fontSize: 12)),
         trailing: Text("\RM${order.totalAmount.toStringAsFixed(2)}",
-            style: GoogleFonts.lato(fontWeight: FontWeight.bold, fontSize: 15, color: brandColor)),
-
+            style: GoogleFonts.lato(
+                fontWeight: FontWeight.bold, fontSize: 15, color: brandColor)),
         children: [
           const Divider(height: 1),
           Padding(
@@ -110,10 +125,52 @@ class _MerchantOrderCard extends StatelessWidget {
               children: [
                 _buildSectionHeader("CUSTOMER DETAILS"),
                 const SizedBox(height: 8),
-                _buildDetailRow(Icons.person, order.customerName),
-                _buildDetailRow(Icons.phone, order.phone),
-                _buildDetailRow(Icons.location_on, order.address),
-                _buildDetailRow(Icons.credit_card, "Paid via ${order.paymentMethod.toUpperCase()}"),
+
+                // --- UPDATED SECTION: Syncs with Users Collection ---
+                StreamBuilder<DocumentSnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('users')
+                      .doc(order.uid)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    String name = order.customerName; // Default to snapshot
+                    String address = order.address;   // Default to snapshot
+                    // Assuming OrderModel has an email field, otherwise fallback to empty string
+                    // If OrderModel doesn't have email, we purely rely on the user doc fetch.
+                    String email = "Loading email...";
+
+                    if (snapshot.hasData && snapshot.data!.exists) {
+                      final data = snapshot.data!.data() as Map<String, dynamic>;
+                      // Sync with live data from 'users' collection
+                      name = data['name'] ?? name;
+                      address = data['address'] ?? address;
+                      email = data['email'] ?? "No email provided";
+                    } else {
+                      // Fallback logic if user doc doesn't exist or is loading
+                      // We try to use what was saved in the order
+                      try {
+                        // Attempt to access email if it exists in your OrderModel
+                        // email = order.email;
+                        email = "Email not available";
+                      } catch(e) {
+                        email = "Email not available";
+                      }
+                    }
+
+                    return Column(
+                      children: [
+                        _buildDetailRow(Icons.person, name),
+                        _buildDetailRow(Icons.email, email), // Displays synced email
+                        _buildDetailRow(Icons.location_on, address),
+                      ],
+                    );
+                  },
+                ),
+                // ----------------------------------------------------
+
+                // Original Payment Method Row (Static)
+                _buildDetailRow(Icons.credit_card,
+                    "Paid via ${order.paymentMethod.toUpperCase()}"),
 
                 const SizedBox(height: 20),
 
@@ -123,9 +180,14 @@ class _MerchantOrderCard extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Row(
                     children: [
-                      const Icon(Icons.circle, size: 6, color: Color(0xFF4A344D)),
+                      const Icon(Icons.circle,
+                          size: 6, color: Color(0xFF4A344D)),
                       const SizedBox(width: 8),
-                      Text(item, style: GoogleFonts.lato(fontSize: 14, color: Colors.grey[800])),
+                      // If 'item' is a complex map, ensure you are accessing the name correctly
+                      // Assuming item is a String or .toString() works based on previous code
+                      Text(item.toString(),
+                          style: GoogleFonts.lato(
+                              fontSize: 14, color: Colors.grey[800])),
                     ],
                   ),
                 )),
@@ -168,7 +230,9 @@ class _MerchantOrderCard extends StatelessWidget {
           Icon(icon, size: 16, color: Colors.grey[400]),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text, style: GoogleFonts.lato(fontSize: 14, color: const Color(0xFF4A344D))),
+            child: Text(text,
+                style: GoogleFonts.lato(
+                    fontSize: 14, color: const Color(0xFF4A344D))),
           ),
         ],
       ),
@@ -192,7 +256,8 @@ class _StatusLabel extends StatelessWidget {
       ),
       child: Text(
         status.name.toUpperCase(),
-        style: GoogleFonts.lato(color: color, fontWeight: FontWeight.bold, fontSize: 11),
+        style: GoogleFonts.lato(
+            color: color, fontWeight: FontWeight.bold, fontSize: 11),
       ),
     );
   }
@@ -216,17 +281,21 @@ class _StatusActionMenu extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text("Update Status", style: GoogleFonts.lato(color: Colors.white, fontSize: 12)),
+            Text("Update Status",
+                style: GoogleFonts.lato(color: Colors.white, fontSize: 12)),
             const SizedBox(width: 4),
-            const Icon(Icons.keyboard_arrow_down, color: Colors.white, size: 16),
+            const Icon(Icons.keyboard_arrow_down,
+                color: Colors.white, size: 16),
           ],
         ),
       ),
       onSelected: onUpdate,
-      itemBuilder: (context) => OrderStatus.values.map((s) => PopupMenuItem(
+      itemBuilder: (context) => OrderStatus.values
+          .map((s) => PopupMenuItem(
         value: s,
         child: Text("Mark as ${s.name}", style: GoogleFonts.lato()),
-      )).toList(),
+      ))
+          .toList(),
     );
   }
 }

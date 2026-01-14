@@ -4,17 +4,19 @@ enum OrderStatus { pending, preparing, delivered, cancelled }
 
 class OrderModel {
   final String orderId;
+  final String uid;            // <--- ADDED: To sync with user profile
   final String customerName;
-  final String phone;          // <--- Restored
-  final String address;        // <--- Restored
-  final String paymentMethod;  // <--- Restored
+  final String phone;
+  final String address;
+  final String paymentMethod;
   final List<String> items;
   final double totalAmount;
   final OrderStatus status;
-  final DateTime createdAt;    // <--- Restored
+  final DateTime createdAt;
 
   OrderModel({
     required this.orderId,
+    required this.uid,         // <--- ADDED
     required this.customerName,
     required this.phone,
     required this.address,
@@ -60,10 +62,12 @@ class OrderModel {
 
     return OrderModel(
       orderId: id,
-      customerName: data['customerName'] ?? 'Customer',
-      phone: data['phone'] ?? 'No phone provided',          // Default
-      address: data['address'] ?? 'No address provided',    // Default
-      paymentMethod: data['paymentMethod'] ?? 'Online',     // Default
+      uid: data['uid'] ?? '',  // <--- ADDED: Maps the UID saved in Checkout
+      // Updated to check 'username' first because CheckoutScreen saves it as 'username'
+      customerName: data['username'] ?? data['customerName'] ?? 'Customer',
+      phone: data['phone'] ?? 'No phone provided',
+      address: data['address'] ?? 'No address provided',
+      paymentMethod: data['paymentMethod'] ?? 'Online',
       items: parsedItems,
       totalAmount: parsedTotal,
       status: parsedStatus,
