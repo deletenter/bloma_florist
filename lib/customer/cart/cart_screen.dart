@@ -164,7 +164,7 @@ class CartScreen extends StatelessWidget {
                 onPressed: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+                    MaterialPageRoute(builder: (_) => CheckoutScreen()),
                   );
                 },
                 child: const Text(

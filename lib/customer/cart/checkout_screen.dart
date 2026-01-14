@@ -2,12 +2,61 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_paypal_payment_checkout_v2/flutter_paypal_payment_checkout_v2.dart';
-import 'package:bloma_florist/services/database_service.dart'; // <--- 1. IMPORT THIS
+import 'package:bloma_florist/services/database_service.dart';
+import 'package:dartz/dartz.dart' as dartz;
+import 'package:flutter/widgets.dart' as fw;
 
-class CheckoutScreen extends StatelessWidget {
+class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
 
   static String routeName = "/CheckoutScreen";
+
+  @override
+  fw.State<CheckoutScreen> createState() => _CheckoutScreenState();
+}
+
+class _CheckoutScreenState extends fw.State<CheckoutScreen> {
+  final TextEditingController _addressCtrl = TextEditingController();
+  bool _loadingAddress = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefillAddressFromUser();
+  }
+
+  @override
+  void dispose() {
+    _addressCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _prefillAddressFromUser() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      if (mounted) setState(() => _loadingAddress = false);
+      return;
+    }
+
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      final data = snap.data() as Map<String, dynamic>?;
+      final address = (data?['address'] ?? '').toString();
+
+      // Only prefill if user doc has address and user hasn't typed anything yet
+      if (_addressCtrl.text.trim().isEmpty && address.isNotEmpty) {
+        _addressCtrl.text = address;
+      }
+    } catch (_) {
+      // ignore - still allow user to type address manually
+    }
+
+    if (mounted) setState(() => _loadingAddress = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +70,7 @@ class CheckoutScreen extends StatelessWidget {
     }
 
     final uid = user.uid;
+
     final itemsQuery = FirebaseFirestore.instance
         .collection('carts')
         .doc(uid)
@@ -28,21 +78,28 @@ class CheckoutScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Checkout", style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text(
+          "Checkout",
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: itemsQuery.snapshots(),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Text("Error: ${snapshot.error}"));
+          if (snapshot.hasError) {
+            return Center(child: Text("Error: ${snapshot.error}"));
+          }
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
           final docs = snapshot.data?.docs ?? [];
-          if (docs.isEmpty) return const Center(child: Text("Your cart is empty."));
+          if (docs.isEmpty) {
+            return const Center(child: Text("Your cart is empty."));
+          }
 
-          // Calculate Total
-          double total = 0;
+          // Calculate total
+          double total = 0.0;
           for (final d in docs) {
             final data = d.data() as Map<String, dynamic>;
             final price = (data['price'] as num?)?.toDouble() ?? 0.0;
@@ -54,32 +111,80 @@ class CheckoutScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
+                // Address (prefilled from user DB, editable)
+                _loadingAddress
+                    ? const LinearProgressIndicator(minHeight: 2)
+                    : const SizedBox.shrink(),
+                const SizedBox(height: 10),
+
+                TextField(
+                  controller: _addressCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: "Delivery Address",
+                    hintText:
+                        "Full address (house/unit, street, postcode, city, state)",
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
                 Expanded(
                   child: ListView(
                     children: docs.map((doc) {
                       final data = doc.data() as Map<String, dynamic>;
+                      final name = (data['name'] ?? 'Unknown').toString();
+                      final price = (data['price'] as num?)?.toDouble() ?? 0.0;
+                      final qty = (data['quantity'] as num?)?.toInt() ?? 1;
+                      final lineTotal = price * qty;
+
                       return ListTile(
-                        title: Text(data['name'] ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text("RM ${(data['price'] ?? 0).toString()} x ${data['quantity'] ?? 1}"),
-                        trailing: Text("RM ${((data['price'] ?? 0) * (data['quantity'] ?? 1)).toStringAsFixed(2)}"),
+                        title: Text(
+                          name,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text("RM ${price.toStringAsFixed(2)} x $qty"),
+                        trailing: Text("RM ${lineTotal.toStringAsFixed(2)}"),
                       );
                     }).toList(),
                   ),
                 ),
+
                 const Divider(),
+
                 Row(
                   children: [
-                    const Text("Total Amount", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const Text(
+                      "Total Amount",
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const Spacer(),
-                    Text("RM ${total.toStringAsFixed(2)}", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green)),
+                    Text(
+                      "RM ${total.toStringAsFixed(2)}",
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.green,
+                      ),
+                    ),
                   ],
                 ),
+
                 const SizedBox(height: 20),
+
                 SizedBox(
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
-                    onPressed: () => _startPayPalCheckout(context: context, uid: uid, cartDocs: docs),
+                    onPressed: () => _startPayPalCheckout(
+                      context: context,
+                      uid: uid,
+                      cartDocs: docs.cast<QueryDocumentSnapshot>(),
+                      address: _addressCtrl.text.trim(), // latest user input
+                    ),
                     child: const Text("Pay with PayPal"),
                   ),
                 ),
@@ -95,27 +200,66 @@ class CheckoutScreen extends StatelessWidget {
     required BuildContext context,
     required String uid,
     required List<QueryDocumentSnapshot> cartDocs,
+    required String address,
   }) async {
-    // 1. Split Orders First
-    late final List<String> orderIds;
-    try {
-      orderIds = await _createSplitOrdersAndClearCart(uid: uid, cartDocs: cartDocs);
-    } catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
+    final parentContext = context;
+    final db = FirebaseFirestore.instance;
+
+    // Validate address
+    if (address.isEmpty) {
+      ScaffoldMessenger.of(parentContext).showSnackBar(
+        const SnackBar(content: Text("Please enter your delivery address.")),
+      );
       return;
     }
 
-    // 2. Prepare PayPal Data
+    // 1) Save/overwrite address in user database
+    await db.collection('users').doc(uid).set({
+      'address': address,
+      'addressUpdatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    // 2) Fetch username + email from users/{uid}
+    final userSnap = await db.collection('users').doc(uid).get();
+    final userData = userSnap.data() as Map<String, dynamic>?;
+
+    final username = (userData?['name'] ?? userData?['username'] ?? 'Unknown')
+        .toString();
+    final email = (userData?['email'] ?? '').toString();
+
+    // 3) Create orders (pending) + clear cart
+    late final List<String> orderIds;
+    try {
+      orderIds = await _createSplitOrdersAndClearCart(
+        uid: uid,
+        cartDocs: cartDocs,
+        username: username,
+        email: email,
+        address: address,
+      );
+    } catch (e) {
+      if (parentContext.mounted) {
+        ScaffoldMessenger.of(
+          parentContext,
+        ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      }
+      return;
+    }
+
+    // 4) Prepare PayPal
     const currency = 'MYR';
     final items = _buildPayPalItems(cartDocs: cartDocs, currency: currency);
 
-    // Calculate total as a double
-    final itemTotal = items.fold<double>(0, (sum, it) => sum + (it.unitAmount * it.quantity));
+    final itemTotal = items.fold<double>(
+      0.0,
+      (sum, it) => sum + (it.unitAmount * it.quantity),
+    );
 
     final orderRequest = PayPalOrderRequestV2(
       intent: PayPalOrderIntentV2.capture,
       paymentSource: PayPalPaymentSourceV2(
-        paymentMethodPreference: PayPalPaymentMethodPreferenceV2.immediatePaymentRequired,
+        paymentMethodPreference:
+            PayPalPaymentMethodPreferenceV2.immediatePaymentRequired,
         shippingPreference: PayPalShippingPreferenceV2.noShipping,
       ),
       purchaseUnits: [
@@ -131,51 +275,62 @@ class CheckoutScreen extends StatelessWidget {
       ],
     );
 
-    // 3. Open PayPal
-    if (!context.mounted) return;
-    await Navigator.of(context).push(
+    if (!parentContext.mounted) return;
+
+    await Navigator.of(parentContext).push(
       MaterialPageRoute(
         builder: (paypalContext) => PaypalCheckoutView(
           version: PayPalApiVersion.v2,
           sandboxMode: true,
-          clientId: "AbY9qpCL87Xv-I1GCm16yW5wWo-mcrAorMSBgsEE5LLYSPsGdrjYM7dIxWrfHlZ59wR3gWjbsd9Tg0Fv",
-          secretKey: "EDvnpHhrHZiB9_ssp2LQ2hyDWvh1M_XoJUB0anaWcbKyqMEEJFgmKM1hVYlLckGWTnIz7MYMZFOd4wCo",
-
+          clientId:
+              "AbY9qpCL87Xv-I1GCm16yW5wWo-mcrAorMSBgsEE5LLYSPsGdrjYM7dIxWrfHlZ59wR3gWjbsd9Tg0Fv",
+          secretKey:
+              "EDvnpHhrHZiB9_ssp2LQ2hyDWvh1M_XoJUB0anaWcbKyqMEEJFgmKM1hVYlLckGWTnIz7MYMZFOd4wCo",
           getAccessToken: null,
           approvalUrl: null,
-
           payPalOrder: orderRequest,
 
           onUserPayment: (success, payment) async {
-            // A. Update Order Status to PAID
-            await _updateAllOrdersStatus(orderIds: orderIds, status: 'paid', extra: {'paypalPayment': payment});
+            await _updateAllOrdersStatus(
+              orderIds: orderIds,
+              status: 'paid',
+              extra: {'paypalPayment': payment},
+            );
 
-            // --- 2. NEW LOGIC: Decrease Stock ---
             final dbService = DatabaseService();
-            for (var doc in cartDocs) {
+            for (final doc in cartDocs) {
               final data = doc.data() as Map<String, dynamic>;
-              // Use productId if available, otherwise fallback to doc.id
-              String productId = (data['productId'] ?? doc.id).toString();
-              int qty = (data['quantity'] as num?)?.toInt() ?? 1;
-
-              // Call the function in DatabaseService
+              final productId = (data['productId'] ?? doc.id).toString();
+              final qty = (data['quantity'] as num?)?.toInt() ?? 1;
               await dbService.decreaseStock(productId, qty);
             }
-            // ------------------------------------
 
-            if (paypalContext.mounted) {
-              Navigator.pop(paypalContext); // Close PayPal
-              Navigator.pop(paypalContext); // Close Checkout
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Payment Successful!")));
+            if (paypalContext.mounted) Navigator.pop(paypalContext);
+
+            if (parentContext.mounted) {
+              ScaffoldMessenger.of(parentContext).showSnackBar(
+                const SnackBar(content: Text("Payment Successful!")),
+              );
+              Navigator.pop(parentContext);
             }
-            return const Right(null);
+
+            return dartz.Right<PayPalErrorModel, dynamic>(success?.data);
           },
+
           onCancel: () async {
-            await _updateAllOrdersStatus(orderIds: orderIds, status: 'cancelled');
+            await _updateAllOrdersStatus(
+              orderIds: orderIds,
+              status: 'cancelled',
+            );
             if (paypalContext.mounted) Navigator.pop(paypalContext);
           },
+
           onError: (error) async {
-            await _updateAllOrdersStatus(orderIds: orderIds, status: 'failed', extra: {'error': error.message});
+            await _updateAllOrdersStatus(
+              orderIds: orderIds,
+              status: 'failed',
+              extra: {'error': error.message},
+            );
             if (paypalContext.mounted) Navigator.pop(paypalContext);
           },
         ),
@@ -183,23 +338,24 @@ class CheckoutScreen extends StatelessWidget {
     );
   }
 
-  // --- Logic: Split items by merchant ---
   static Future<List<String>> _createSplitOrdersAndClearCart({
     required String uid,
     required List<QueryDocumentSnapshot> cartDocs,
+    required String username,
+    required String email,
+    required String address,
   }) async {
     final db = FirebaseFirestore.instance;
     final batch = db.batch();
-    List<String> createdIds = [];
+    final List<String> createdIds = [];
 
-    // Group Items by Merchant ID
-    Map<String, List<Map<String, dynamic>>> merchantGroups = {};
+    final Map<String, List<Map<String, dynamic>>> merchantGroups = {};
 
-    for (var doc in cartDocs) {
+    for (final doc in cartDocs) {
       final data = doc.data() as Map<String, dynamic>;
       final merchantId = (data['merchantId'] ?? 'unknown_merchant').toString();
 
-      final itemMap = {
+      final itemMap = <String, dynamic>{
         'productId': (data['productId'] ?? doc.id).toString(),
         'name': (data['name'] ?? 'Unknown').toString(),
         'price': (data['price'] as num?)?.toDouble() ?? 0.0,
@@ -207,24 +363,27 @@ class CheckoutScreen extends StatelessWidget {
         'imageUrl': (data['imageUrl'] ?? '').toString(),
       };
 
-      if (!merchantGroups.containsKey(merchantId)) {
-        merchantGroups[merchantId] = [];
-      }
+      merchantGroups.putIfAbsent(merchantId, () => []);
       merchantGroups[merchantId]!.add(itemMap);
     }
 
-    // Create One Order Document Per Merchant
     merchantGroups.forEach((merchantId, items) {
       final orderRef = db.collection('orders').doc();
       createdIds.add(orderRef.id);
 
-      double merchantTotal = items.fold(0, (sum, item) => sum + (item['price'] * item['quantity']));
+      final double merchantTotal = items.fold<double>(0.0, (sum, item) {
+        final price = (item['price'] as num?)?.toDouble() ?? 0.0;
+        final qty = (item['quantity'] as num?)?.toInt() ?? 0;
+        return sum + (price * qty);
+      });
 
       batch.set(orderRef, {
         'orderId': orderRef.id,
         'uid': uid,
+        'username': username,
+        'email': email,
+        'address': address,
         'merchantId': merchantId,
-        'customerName': "My Customer",
         'items': items,
         'totalAmount': merchantTotal,
         'status': 'pending',
@@ -233,13 +392,11 @@ class CheckoutScreen extends StatelessWidget {
       });
     });
 
-    // Delete Cart Items
     for (final doc in cartDocs) {
       batch.delete(doc.reference);
     }
 
     await batch.commit();
-
     return createdIds;
   }
 
@@ -251,7 +408,7 @@ class CheckoutScreen extends StatelessWidget {
     final db = FirebaseFirestore.instance;
     final batch = db.batch();
 
-    for (String id in orderIds) {
+    for (final id in orderIds) {
       final ref = db.collection('orders').doc(id);
       batch.update(ref, {
         'status': status,
