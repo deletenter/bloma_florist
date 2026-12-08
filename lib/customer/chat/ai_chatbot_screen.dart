@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:bloma_florist/api_keys.dart';
 
 class AiChatbotScreen extends StatefulWidget {
   const AiChatbotScreen({super.key});
@@ -16,12 +17,12 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
   final List<Map<String, String>> _messages = [];
   bool _isTyping = false;
 
-  static const String _apiKey = "AIzaSyB0DDzOPt1m2N70-L4pZU_NwOLQSfXrP10";
+  static const String _apiKey = googleApiKey;
 
   Future<String> _sendToGemini(String userMessage) async {
     final url = Uri.parse(
       "https://generativelanguage.googleapis.com/v1beta/models/"
-      "gemini-2.5-flash:generateContent?key=$_apiKey",
+      "gemini-3.5-flash-lite:generateContent?key=$_apiKey",
     );
 
     final response = await http.post(
