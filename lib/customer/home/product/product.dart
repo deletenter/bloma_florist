@@ -26,6 +26,7 @@ class Product {
 factory Product.fromDoc(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
 
+    // SIMULATED CR-01: Corrective data-mapping & fallback handling for Firestore product fields  
     final rawName = (data['name'] ?? '').toString().trim();
     final rawDescription = (data['description'] ?? '').toString().trim();
     final rawPrice = data['price'];
