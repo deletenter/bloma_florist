@@ -1,6 +1,6 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+
+import 'package:bloma_florist/services/ai_service.dart';
 
 class AiChatbotScreen extends StatefulWidget {
   const AiChatbotScreen({super.key});
@@ -16,37 +16,10 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
   final List<Map<String, String>> _messages = [];
   bool _isTyping = false;
 
-  static const String _apiKey = "AIzaSyB0DDzOPt1m2N70-L4pZU_NwOLQSfXrP10";
+  final AIService _aiService = AIService();
 
   Future<String> _sendToGemini(String userMessage) async {
-    final url = Uri.parse(
-      "https://generativelanguage.googleapis.com/v1beta/models/"
-      "gemini-2.5-flash:generateContent?key=$_apiKey",
-    );
-
-    final response = await http.post(
-      url,
-      headers: {"Content-Type": "application/json"},
-      body: jsonEncode({
-        "contents": [
-          {
-            "parts": [
-              {"text": userMessage},
-            ],
-          },
-        ],
-      }),
-    );
-
-    final data = jsonDecode(response.body);
-
-    try {
-      return (data["candidates"][0]["content"]["parts"][0]["text"] ?? "")
-          .toString()
-          .trim();
-    } catch (e) {
-      return "Error: ${data.toString()}";
-    }
+    return await _aiService.generateChatbotResponse(userMessage);
   }
 
   Future<void> _sendMessage() async {
