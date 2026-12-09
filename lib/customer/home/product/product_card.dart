@@ -84,6 +84,7 @@ class _ProductCardState extends State<ProductCard> {
 
   @override
   Widget build(BuildContext context) {
+    // SIMULATED CR-01: Renders validated product name and price from Product model
     return Material(
       color: Colors.transparent,
       child: InkWell(
