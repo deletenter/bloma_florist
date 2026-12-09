@@ -12,7 +12,8 @@ class ProductScreen extends StatelessWidget {
     final productsQuery = FirebaseFirestore.instance
         .collection('products')
         .orderBy('name');
-
+    
+    // SIMULATED CR-01: Consumes validated Product model mapping from Firestore
     return Scaffold(
       appBar: AppBar(
         title: const Text(

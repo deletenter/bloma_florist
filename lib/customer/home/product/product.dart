@@ -23,17 +23,25 @@ class Product {
     required this.isAvailable,
   });
 
-  factory Product.fromDoc(DocumentSnapshot doc) {
+factory Product.fromDoc(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
+
+    // SIMULATED CR-01: Corrective data-mapping & fallback handling for Firestore product fields  
+    final rawName = (data['name'] ?? '').toString().trim();
+    final rawDescription = (data['description'] ?? '').toString().trim();
+    final rawPrice = data['price'];
+    final parsedPrice = rawPrice is num
+        ? rawPrice.toDouble()
+        : double.tryParse(rawPrice?.toString() ?? '') ?? 0.0;
 
     return Product(
       productId: doc.id,
-      name: (data['name'] ?? '').toString(),
-      description: (data['description'] ?? '').toString(),
+      name: rawName.isNotEmpty ? rawName : 'Unnamed Floral Item',
+      description: rawDescription.isNotEmpty ? rawDescription : 'No description available.',
       imageUrl: (data['imageUrl'] ?? '').toString(),
       category: (data['category'] ?? '').toString(),
       merchantId: (data['merchantId'] ?? '').toString(),
-      price: (data['price'] as num?)?.toDouble() ?? 0.0,
+      price: parsedPrice < 0 ? 0.0 : parsedPrice,
       stock: (data['stock'] as num?)?.toInt() ?? 0,
       isAvailable: (data['isAvailable'] as bool?) ?? false,
     );

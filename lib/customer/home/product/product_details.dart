@@ -112,6 +112,7 @@ class ProductDetailsState extends State<ProductDetails> {
 
             const SizedBox(height: 16),
 
+            // SIMULATED CR-01: Displays validated product name, price, and description from Product model
             Text(
               widget.product.name,
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
