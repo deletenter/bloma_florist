@@ -10,7 +10,8 @@ plugins {
 
 android {
     namespace = "com.example.bloma_florist"
-    compileSdk = flutter.compileSdkVersion
+    // SIMULATED CR-02: pin compileSdk to API 36 for updated Android environment (was flutter.compileSdkVersion)
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -28,7 +29,8 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        // SIMULATED CR-02: pin targetSdk to API 36 (was flutter.targetSdkVersion)
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
