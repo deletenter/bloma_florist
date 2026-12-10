@@ -24,7 +24,8 @@ plugins {
     // START: FlutterFire Configuration
     id("com.google.gms.google-services") version("4.3.15") apply false
     // END: FlutterFire Configuration
-    id("org.jetbrains.kotlin.android") version "2.1.0" apply false
+        // SIMULATED CR-02: upgrade Kotlin 2.1.0 -> 2.2.20 to meet Flutter 3.47 minimum supported version
+    id("org.jetbrains.kotlin.android") version "2.2.20" apply false
 }
 
 include(":app")
